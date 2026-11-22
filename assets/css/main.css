@@ -3135,6 +3135,10 @@ body.home-hero-dismissed .home-hero {
     gap: 4px 6px;
   }
 
+  #homeLatestGrid:not(.is-search-results) > .archive-card:nth-child(n+6) {
+    display: none;
+  }
+
   .latest-grid,
   .archive-grid,
   .archive-grid--search,

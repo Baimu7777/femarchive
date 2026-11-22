@@ -1,5 +1,6 @@
 {{ define "main" }}
-  {{ $articleLimit := 5 }}
+  {{ $articleLimit := 6 }}
+  {{ $searchLimit := 5 }}
   {{ $recentPages := first $articleLimit (partial "sorted-articles.html" (where .Site.RegularPages "Section" "eq" "posts")) }}
   {{ $newsPages := first 3 (sort (where .Site.RegularPages "Section" "eq" "news") "Date" "desc") }}
   {{ $lexiconPages := slice }}
@@ -82,8 +83,8 @@
                   data-empty="#homeSearchEmpty"
                   data-index-url="{{ "/index.json" | relLangURL }}"
                   data-filter-section="posts"
-                  data-search-limit="{{ $articleLimit }}"
-                  data-search-step="{{ $articleLimit }}"
+                  data-search-limit="{{ $searchLimit }}"
+                  data-search-step="{{ $searchLimit }}"
                   data-article-cards-url="{{ "/posts/article-cards.json" | relLangURL }}"
                   data-article-page="1"
                   data-article-limit="{{ $articleLimit }}"

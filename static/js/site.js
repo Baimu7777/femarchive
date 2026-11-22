@@ -444,6 +444,7 @@
           return;
         }
         showingSearchResults = false;
+        target.classList.remove('is-search-results');
         target.innerHTML = activityMarkup ?? originalMarkup;
         setSearchingState(false);
         hideSearchResultTools();
@@ -549,6 +550,7 @@
 
       const renderLimitedSearchResults = () => {
         showingSearchResults = true;
+        target.classList.add('is-search-results');
         const totalCount = currentSearchResults.length;
         const hasLimit = initialSearchLimit > 0;
 
