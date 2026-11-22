@@ -17,8 +17,9 @@
 <meta property="og:title" content="{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }}{{ end }}">
 <meta property="og:description" content="{{ $description }}">
 <meta property="og:url" content="{{ .Permalink }}">
-<link rel="icon" type="image/svg+xml" href="{{ "/pen.svg" | relLangURL }}">
-<link rel="shortcut icon" href="{{ "/pen.svg" | relLangURL }}">
+<link rel="icon" href="{{ "/favicon.ico" | relURL }}" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ "/yidu-icon.png" | relURL }}">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ "/apple-touch-icon.png" | relURL }}">
 
 {{ with site.Home.OutputFormats.Get "RSS" }}
 <link rel="alternate" type="application/rss+xml" title="{{ site.Title }}" href="{{ .RelPermalink }}">
