@@ -5767,6 +5767,17 @@ span[data-color="gray"] { color: #6b6f68; }
   .archive-card .card-pageview-count__icon { width: 14px; height: 14px; }
 }
 
+@media (720px < width <= 760px) {
+  .home-search-results {
+    align-items: stretch;
+  }
+
+  .home-search-results .archive-card__inner {
+    height: 100%;
+    grid-template-rows: auto auto 1fr auto;
+  }
+}
+
 .mobile-library-nav { display: none; }
 @media (max-width: 760px) {
   body { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
