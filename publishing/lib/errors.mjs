@@ -21,6 +21,10 @@ const reasons = new Set([
   // editor without losing something, and the public number registry.
   'LEGACY_MARKUP', 'SLUG_REGISTRY_INVALID', 'SLUG_REGISTRY_CHANGED',
 ]);
+const unavailableReasons = new Set([
+  'GITHUB_AUTH', 'GITHUB_READ_DENIED', 'GITHUB_WRITE_DENIED', 'GITHUB_RATE_LIMIT',
+  'GITHUB_BRANCH_UNAVAILABLE', 'GITHUB_UNAVAILABLE',
+]);
 const position = value => Number.isInteger(value) && value >= 0 && value < 20;
 export function fail(status = 400, reason, item) { throw Object.assign(new Error(errors[status][0]), { status, reason, item }); }
 export function response(body, status = 200) {
@@ -28,7 +32,8 @@ export function response(body, status = 200) {
 }
 export function failure(status, reason, item) {
   const [error, message] = errors[status] ?? errors[503];
-  return response({ error, message, ...(reasons.has(reason) ? { reason } : {}), ...(position(item) ? { item } : {}) }, errors[status] ? status : 503);
+  const knownReason = (status === 503 ? unavailableReasons : reasons).has(reason);
+  return response({ error, message, ...(knownReason ? { reason } : {}), ...(position(item) ? { item } : {}) }, errors[status] ? status : 503);
 }
 export const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 export const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);

@@ -12,8 +12,7 @@ const defaultWritablePath = value => ['data/website-publication-tags.json', 'dat
 // `branch` is what the website builds from. With a `stagingBranch`, every
 // publication is committed there instead, where no deployment runs, and
 // `release()` moves the production branch to it in one push: a batch of
-// twenty items then builds the website once instead of twenty times. Reads
-// keep coming from the production branch, which is what visitors see.
+// twenty items then builds the website once instead of twenty times.
 export function createGitHubRepository({ token, owner, repo, branch, stagingBranch, publicOrigin, approvedPostPaths = [], fetch: transport = globalThis.fetch }) {
   validateGitConfig({ owner, repo, branch, publicOrigin });
   if (stagingBranch !== undefined) validateGitConfig({ owner, repo, branch: stagingBranch, publicOrigin });
@@ -25,12 +24,18 @@ export function createGitHubRepository({ token, owner, repo, branch, stagingBran
   const root = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/`;
   const branchPath = branch.split('/').map(encodeURIComponent).join('/');
   async function api(path, method = 'GET', body, missing = false, accept = 'application/vnd.github+json') {
-    const result = await transport(`${root}${path}`, { method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${token}`, accept, 'content-type': 'application/json', 'x-github-api-version': '2022-11-28', 'user-agent': 'website-publisher' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    let result;
+    try {
+      result = await transport(`${root}${path}`, { method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${token}`, accept, 'content-type': 'application/json', 'x-github-api-version': '2022-11-28', 'user-agent': 'website-publisher' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    } catch { fail(503, 'GITHUB_UNAVAILABLE'); }
     if (result.status === 404 && missing) return null;
     if ([409, 422].includes(result.status)) fail(409);
-    if (!result.ok) fail(503);
+    if (result.status === 401) fail(503, 'GITHUB_AUTH');
+    if (result.status === 429 || (result.status === 403 && (result.headers.get('x-ratelimit-remaining') === '0' || result.headers.has('retry-after')))) fail(503, 'GITHUB_RATE_LIMIT');
+    if (result.status === 403) fail(503, method === 'GET' ? 'GITHUB_READ_DENIED' : 'GITHUB_WRITE_DENIED');
+    if (!result.ok) fail(503, 'GITHUB_UNAVAILABLE');
     if (result.status === 204) return null;
-    return result.json();
+    try { return await result.json(); } catch { fail(503, 'GITHUB_UNAVAILABLE'); }
   }
   const validSHA = value => { if (!sha(value)) fail(503); return value; };
   const refPath = name => name.split('/').map(encodeURIComponent).join('/');
@@ -38,22 +43,33 @@ export function createGitHubRepository({ token, owner, repo, branch, stagingBran
     const ref = await api(`git/ref/heads/${refPath(name)}`, 'GET', undefined, true);
     return ref ? validSHA(ref.object.sha) : null;
   };
-  const productionHead = async () => (await headOf(branch)) ?? fail(503);
-  // Bring the staging branch up to everything the production branch has, so a
-  // publication never starts from an older copy than visitors see.
-  async function sync() {
+  const productionHead = async () => (await headOf(branch)) ?? fail(503, 'GITHUB_BRANCH_UNAVAILABLE');
+  // When only one side has new work, a read already has the complete revision.
+  // A write must also move staging there. Truly diverged histories still need
+  // GitHub's protected merge before either side can supply a common baseline.
+  async function stagingHead(forWrite) {
     const production = await productionHead();
     const staging = await headOf(stagingBranch);
-    if (!staging) { await api('git/refs', 'POST', { ref: `refs/heads/${stagingBranch}`, sha: production }); return production; }
+    if (!staging) {
+      if (forWrite) await api('git/refs', 'POST', { ref: `refs/heads/${stagingBranch}`, sha: production });
+      return production;
+    }
     if (staging === production) return staging;
     const comparison = await api(`compare/${production}...${staging}`);
     if (comparison.status === 'ahead') return staging;
-    if (comparison.status === 'behind') { await api(`git/refs/heads/${refPath(stagingBranch)}`, 'PATCH', { sha: production, force: false }); return production; }
+    if (comparison.status === 'behind') {
+      if (forWrite) await api(`git/refs/heads/${refPath(stagingBranch)}`, 'PATCH', { sha: production, force: false });
+      return production;
+    }
+    if (comparison.status !== 'diverged') fail(503, 'GITHUB_UNAVAILABLE');
     const merged = await api('merges', 'POST', { base: stagingBranch, head: production, commit_message: 'Merge website changes into pending publications' });
     return merged ? validSHA(merged.sha) : validSHA(await headOf(stagingBranch));
   }
   const writeBranch = stagingBranch ?? branch;
-  const currentHead = async () => validSHA(await headOf(writeBranch) ?? (stagingBranch ? await sync() : fail(503)));
+  async function currentHead() {
+    if (!stagingBranch) return productionHead();
+    return (await headOf(writeBranch)) ?? stagingHead(true);
+  }
   const snapshotOf = async head => {
     const commit = await api(`git/commits/${head}`);
     return { head, tree: validSHA(commit.tree.sha) };
@@ -89,17 +105,14 @@ export function createGitHubRepository({ token, owner, repo, branch, stagingBran
     /** Publish everything waiting on the staging branch in one push. */
     async release() {
       if (!stagingBranch) return { released: false };
-      const staging = await sync(), production = await productionHead();
+      const staging = await stagingHead(true), production = await productionHead();
       if (staging === production) return { released: false };
       await api(`git/refs/heads/${branchPath}`, 'PATCH', { sha: staging, force: false });
       return { released: true };
     },
-    /** The branch publications are written on: the production branch, or the
-     *  staging branch brought up to it first. Reads answer from it too, so a
-     *  baseline the forum is given always matches what its next write starts
-     *  from, released or still waiting. */
+    async readHead() { return stagingBranch ? stagingHead(false) : productionHead(); },
     async snapshot() {
-      return snapshotOf(validSHA(stagingBranch ? await sync() : await currentHead()));
+      return snapshotOf(stagingBranch ? await stagingHead(true) : await productionHead());
     },
     read: readFile,
     async prepare(base, files) {

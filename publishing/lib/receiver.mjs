@@ -96,11 +96,12 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     // alone does not establish browser provenance. Browsers supply site/dest.
     if (['origin', 'cookie', 'referer', 'sec-fetch-site', 'sec-fetch-dest', 'sec-fetch-user'].some(h => request.headers.has(h))) fail(403);
   }
-  async function managed(id, section) {
+  const readHead = async () => repository.readHead ? repository.readHead() : (await repository.snapshot()).head;
+  async function managed(id, section, getHead = readHead) {
     let record = await receipts.getArticle(id);
     if (!record && importedIn(id, section)) {
-      const post = importedPosts[id], snapshot = await repository.snapshot();
-      const file = await repository.read(post.path, snapshot.head);
+      const post = importedPosts[id];
+      const file = await repository.read(post.path, await getHead());
       if (!file || file.revision !== post.revision) fail(409, 'IMPORTED_POST_CHANGED');
       record = await receipts.saveArticle(id, { path: post.path });
     }
@@ -108,8 +109,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     if (!record && (!section || section === 'lexicon') && Object.hasOwn(importedArticles, id)) {
       const revision = importedArticles[id];
       if (!sha(revision)) fail(503);
-      const snapshot = await repository.snapshot();
-      const file = await repository.read(articlePath(id), snapshot.head);
+      const file = await repository.read(articlePath(id), await getHead());
       if (!file || file.revision !== revision) fail(409, 'IMPORTED_POST_CHANGED');
       record = await receipts.saveArticle(id, { path: articlePath(id) });
     }
@@ -384,7 +384,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       for (let offset = 0; offset < prepared.length; offset += 4) {
         await Promise.all(prepared.slice(offset, offset + 4).map(async ({ value, selected }) => {
           if (value.articleId) {
-            await managed(value.articleId, value.section);
+            await managed(value.articleId, value.section, () => base.head);
             await repository.read(managedPath(value.articleId, value.section), base.head);
           }
           await validateAssets(selected, base.head);
@@ -392,7 +392,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       }
       for (const [index, { value, selected }] of prepared.entries()) {
         const articleId = value.articleId ?? randomUUID(), path = managedPath(articleId, value.section);
-        if (value.articleId) await managed(articleId, value.section);
+        if (value.articleId) await managed(articleId, value.section, () => base.head);
         const previous = await repository.read(path, base.head);
         if (value.articleId ? previous?.revision !== value.expectedRevision : previous !== null) fail(409, value.articleId ? 'ARTICLE_CHANGED' : 'ARTICLE_EXISTS', index);
         tagList = [...tagList, ...tagAdditions(value, tagList, previous?.bytes)];
@@ -572,15 +572,6 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     await repository.apply(candidate);
     return receipts.saveResult('publish', key, { articleId: plan.articleId, removed: true });
   }
-  // Every read here becomes the baseline for the sender's next publication, so
-  // all of them answer from the branch that publication will be written on,
-  // including articles already committed and still waiting for release. The
-  // production branch alone let one unreleased commit strand an entry for
-  // good: the sender kept confirming the released revision, this receiver kept
-  // refusing it as a version conflict, and the release that would have cleared
-  // it only runs once a publication succeeds. Reading therefore brings the
-  // staging branch up to production first, exactly as writing does.
-  const readBase = () => repository.snapshot();
   return async request => {
     try {
       await authenticate(request);
@@ -588,16 +579,20 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       const allowed = operation === 'article' ? ['operation', 'articleId', 'section'] : ['operation'];
       if ([...params.keys()].some(k => !allowed.includes(k) || params.getAll(k).length !== 1) || !['catalog', 'terms', 'term-titles', 'articles', 'article', 'asset', 'asset-batch', 'publish', 'publish-batch', 'delete', 'release'].includes(operation)) fail();
       if (request.method !== (['catalog', 'terms', 'term-titles', 'articles', 'article'].includes(operation) ? 'GET' : 'POST')) fail(405);
+      // Keep all files in this read at the same revision, including unreleased
+      // publications. A list with all public numbers needs no repository lookup.
+      let head;
+      const getHead = () => head ??= readHead();
       if (operation === 'release') return response(repository.release ? await repository.release() : { released: false });
       if (operation === 'articles') {
-        const base = await readBase(), articles = [];
+        const articles = [];
         for (const [articleId, post] of imports) {
           const section = post.section ?? 'posts';
           // The registry carries each file's title and public number, so the
           // list costs no read per file; an entry registered without them is
           // read as before.
           if (post.slug) { articles.push({ articleId, title: post.title, url: articleURL(repository.publicOrigin, articleId, { slug: post.slug }, section) }); continue; }
-          const file = await repository.read(post.path, base.head);
+          const file = await repository.read(post.path, await getHead());
           if (!file) continue;
           const document = readDocument(file.bytes);
           articles.push({ articleId, title: typeof document.metadata.title === 'string' ? document.metadata.title : post.title, url: articleURL(repository.publicOrigin, articleId, document.metadata, section) });
@@ -606,7 +601,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         return response({ articles });
       }
       if (operation === 'terms' || operation === 'term-titles') {
-        const base = await readBase(), registry = await termRegistry(base.head, operation === 'terms');
+        const registry = await termRegistry(await getHead(), operation === 'terms');
         const terms = availableTerms(registry.terms);
         if (operation === 'term-titles') {
           const titles = [...new Set(terms.map(term => term.title))];
@@ -618,14 +613,14 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         return response({ terms: publicTerms });
       }
       if (operation === 'catalog') {
-        const base = await readBase(), registry = await tagRegistry(base.head);
+        const registry = await tagRegistry(await getHead());
         const sharedTags = [...new Set([...catalog.sharedTags, ...registry.tags])];
         await publicArtifacts(sharedTags, []);
         return response({ categories: [...catalog.categories], sharedTags });
       }
       if (operation === 'article') {
-        const id = params.get('articleId'), section = params.get('section') ?? 'lexicon'; if (!uuid(id) || !SECTIONS.includes(section)) fail(); await managed(id, section);
-        const base = await readBase(), file = await repository.read(managedPath(id, section), base.head);
+        const id = params.get('articleId'), section = params.get('section') ?? 'lexicon'; if (!uuid(id) || !SECTIONS.includes(section)) fail(); await managed(id, section, getHead);
+        const file = await repository.read(managedPath(id, section), await getHead());
         if (!file) fail(404);
         const document = readDocument(file.bytes);
         const fields = importedIn(id, section) ? legacyPostFields(document, section) ?? articleFields(document, section) : articleFields(document, section);

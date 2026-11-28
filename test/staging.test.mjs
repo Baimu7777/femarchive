@@ -59,9 +59,10 @@ function branches() {
   return api;
 }
 
-function setup() {
+function setup(intercept) {
   const remote = branches();
-  const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', stagingBranch: 'publishing', publicOrigin: 'https://website.example', fetch: remote.fetch });
+  const fetch = (url, options) => intercept?.(url, options) ?? remote.fetch(url, options);
+  const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', stagingBranch: 'publishing', publicOrigin: 'https://website.example', fetch });
   const receive = createReceiver({ token, catalog, repository, receipts: createReceipts(memoryObjects()) });
   return { remote, receive };
 }
@@ -69,6 +70,64 @@ const publish = (s, value) => s.receive(request('publish', value, randomUUID()))
 const readArticle = async (s, articleId) => (await s.receive(request(`article&articleId=${articleId}`))).json();
 const release = async s => (await s.receive(new Request('https://website.example/api/publishing?operation=release', { method: 'POST', headers: { authorization: `Bearer ${token}` } }))).json();
 const mainPatches = s => s.remote.calls.filter(call => call.method === 'PATCH' && call.route === 'git/refs/heads/main').length;
+
+for (const staging of ['missing', 'behind', 'ahead']) {
+  test(`opening the catalog with ${staging} staging uses only reads and returns the latest tags`, async () => {
+    const writes = [];
+    const s = setup((_url, { method }) => {
+      if (method === 'GET') return;
+      writes.push(method);
+      return new Response(null, { status: 403 });
+    });
+    if (staging !== 'missing') s.remote.refs.set('publishing', s.remote.refs.get('main'));
+    s.remote.edit(staging === 'ahead' ? 'publishing' : 'main', 'data/website-publication-tags.json', '["最新标签"]');
+    const refs = new Map(s.remote.refs);
+    const result = await s.receive(request('catalog'));
+    assert.equal(result.status, 200);
+    assert.deepEqual((await result.json()).sharedTags, ['最新标签']);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(s.remote.refs, refs);
+    assert.ok(s.remote.calls.every(({ route }) => !route.startsWith('git/commits/')), 'reading a file needs no commit tree');
+  });
+}
+
+test('only authenticated callers receive fixed upstream failure reasons', async () => {
+  for (const [status, headers, reason] of [
+    [401, {}, 'GITHUB_AUTH'],
+    [403, {}, 'GITHUB_READ_DENIED'],
+    [403, { 'x-ratelimit-remaining': '0' }, 'GITHUB_RATE_LIMIT'],
+    [403, { 'retry-after': '60' }, 'GITHUB_RATE_LIMIT'],
+    [429, {}, 'GITHUB_RATE_LIMIT'],
+    [404, {}, 'GITHUB_BRANCH_UNAVAILABLE'],
+    [502, {}, 'GITHUB_UNAVAILABLE'],
+    [0, {}, 'GITHUB_UNAVAILABLE'],
+  ]) {
+    let calls = 0;
+    const s = setup(() => {
+      calls++;
+      if (status === 0) throw new Error('upstream-private-detail');
+      return new Response('upstream-private-detail', { status, headers });
+    });
+    const guest = await s.receive(request('catalog', undefined, undefined, { authorization: '' }));
+    assert.equal(guest.status, 401);
+    assert.equal((await guest.json()).reason, undefined);
+    assert.equal(calls, 0);
+    const result = await s.receive(request('catalog'));
+    assert.equal(result.status, 503);
+    assert.deepEqual(await result.json(), { error: 'UNAVAILABLE', message: 'Publishing unavailable.', reason });
+  }
+});
+
+test('publication reports a refused branch write without advancing either branch', async () => {
+  const s = setup((_url, { method }) => method === 'GET' ? undefined : new Response(null, { status: 403 }));
+  s.remote.refs.set('publishing', s.remote.refs.get('main'));
+  s.remote.edit('main', 'content/posts/later.md', 'newer production content');
+  const refs = new Map(s.remote.refs);
+  const result = await publish(s, fixture());
+  assert.equal(result.status, 503);
+  assert.equal((await result.json()).reason, 'GITHUB_WRITE_DENIED');
+  assert.deepEqual(s.remote.refs, refs);
+});
 
 test('a batch waits on the staging branch and reaches production in one push', async () => {
   const s = setup(), before = s.remote.refs.get('main');
@@ -110,6 +169,25 @@ test('reads show production as well as the work waiting for release', async () =
   const listing = await (await s.receive(request('catalog'))).json();
   assert.ok(listing.sharedTags.includes('生产标签'));
   assert.ok(listing.sharedTags.includes('新标签'), 'a tag already committed is offered instead of being created twice');
+});
+
+test('diverged staging preserves both sides and a merge conflict is visible to the editor', async () => {
+  let conflict = true;
+  const s = setup((url) => {
+    if (conflict && new URL(url).pathname.endsWith('/merges')) return new Response(null, { status: 409 });
+  });
+  s.remote.refs.set('publishing', s.remote.refs.get('main'));
+  s.remote.edit('main', 'content/posts/edited.md', 'updated on main');
+  s.remote.edit('publishing', 'data/website-publication-tags.json', '["待上线标签"]');
+  const refs = new Map(s.remote.refs);
+  assert.equal((await s.receive(request('catalog'))).status, 409);
+  assert.deepEqual(s.remote.refs, refs);
+  conflict = false;
+  const response = await s.receive(request('catalog'));
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).sharedTags, ['待上线标签']);
+  assert.equal(s.remote.text('publishing', 'content/posts/edited.md'), 'updated on main');
+  assert.equal(s.remote.refs.get('main'), refs.get('main'));
 });
 
 test('an article reads back as soon as it is published, before any release', async () => {
