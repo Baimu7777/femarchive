@@ -1,6 +1,7 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fail, response, failure, uuid, sha, articlePath, imagePath, SECTIONS } from './errors.mjs';
 import { validateArticle, assertNoPrivateValues, assertNoPrivateText, publicBody, readDocument, writeDocument, articleURL, articleFields } from './document.mjs';
+import { pageTermLinks } from './page-term-links.mjs';
 import { legacyPostFields } from './legacy-post.mjs';
 import { validExistingPostPath } from '../existing-posts.mjs';
 
@@ -189,11 +190,33 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       return { articleId: term.articleId, title: term.title, ...(term.aliases?.length ? { aliases: [...term.aliases] } : {}), url };
     });
   }
+  const termFields = term => [term.articleId, term.title, ...(term.aliases ?? []), term.url];
+  function availableTerms(records) {
+    const terms = new Map(normalizeTerms(catalog.terms ?? [], true).map(term => [term.articleId, term]));
+    for (const term of records) terms.set(term.articleId, term);
+    return [...terms.values()];
+  }
   /** The term records this article's own body may link, its own left out. */
   const linkableTerms = (terms, articleId) => terms.filter(term => term.articleId !== articleId)
     .map(term => ({ names: [term.title, ...(term.aliases ?? [])], path: new URL(term.url).pathname }));
-  const articleBody = (value, selected, terms, articleId) => publicBody(value.html, value.comments, selected.map(a => a.path), value.presentation, value.commentImages, linkableTerms(terms, articleId), value.commentKinds ?? null, value.commentOrphans ?? null);
-  async function termRegistry(head) {
+  const pageMatchers = new WeakMap();
+  async function publicationDocument(value, selected, terms, previous, plan, forbidden) {
+    const body = publicBody(value.html, value.comments, selected.map(a => a.path), value.presentation, value.commentImages, linkableTerms(terms, plan.articleId), value.commentKinds ?? null, value.commentOrphans ?? null);
+    const bytes = writeDocument(value, body, previous, plan), document = readDocument(bytes);
+    const url = articleURL(repository.publicOrigin, plan.articleId, document.metadata, value.section);
+    // A tag retained from a previous revision or text in a browser-linked
+    // caption can add a destination that is absent from the Markdown bytes.
+    const selfPath = value.section ? undefined : new URL(url).pathname;
+    let matchPage = selfPath ? undefined : pageMatchers.get(terms);
+    if (!matchPage) {
+      matchPage = pageTermLinks(availableTerms(terms), repository.publicOrigin, selfPath);
+      if (!selfPath) pageMatchers.set(terms, matchPage);
+    }
+    const targets = matchPage(document, url);
+    await publicArtifacts([...targets].flatMap(termFields), forbidden);
+    return { bytes, url };
+  }
+  async function termRegistry(head, checkWholeRegistry = true) {
     const file = await repository.read(termRegistryPath, head);
     if (!file) return { terms: [], revision: null };
     if (file.bytes.length > 512 * 1024) fail(409, 'TERM_REGISTRY_FULL');
@@ -202,7 +225,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       terms = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(file.bytes));
     } catch { fail(409, 'TERM_REGISTRY_INVALID'); }
     const normalized = normalizeTerms(terms);
-    await publicArtifacts(normalized.flatMap(term => [term.articleId, term.title, ...(term.aliases ?? []), term.url]), []);
+    if (checkWholeRegistry) await publicArtifacts(normalized.flatMap(termFields), []);
     return { terms: normalized, revision: file.revision };
   }
   const termsWith = (terms, articleId, value, url) => [...terms.filter(term => term.articleId !== articleId),
@@ -282,7 +305,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       const base = await repository.snapshot();
       const previous = await repository.read(path, base.head);
       if (value.articleId ? previous?.revision !== value.expectedRevision : previous !== null) fail(409, value.articleId ? 'ARTICLE_CHANGED' : 'ARTICLE_EXISTS');
-      const terms = await termRegistry(base.head);
+      const terms = await termRegistry(base.head, !untermed(value.section));
       const registry = await tagRegistry(base.head), tagBytes = publicationTags(value, registry, previous?.bytes);
       await validateAssets(selected, base.head);
       const date = new Date().toISOString();
@@ -290,8 +313,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       const numberedAs = slugs ? allocateSlug(slugs.registry, value.section, date) : null;
       const allocated = { articleId, path, base, date, expectedRevision: value.expectedRevision ?? null, tagRegistryRevision: registry.revision, tagRegistryDigest: tagBytes ? digest(tagBytes) : null,
         ...(numberedAs ? { slug: numberedAs.slug, slugRegistryRevision: slugs.revision, slugRegistryDigest: digest(slugRegistryBytes(numberedAs.registry)) } : {}) };
-      const bytes = writeDocument(value, articleBody(value, selected, terms.terms, articleId), previous?.bytes, allocated);
-      const url = articleURL(repository.publicOrigin, articleId, readDocument(bytes).metadata, value.section);
+      const { bytes, url } = await publicationDocument(value, selected, terms.terms, previous?.bytes, allocated, [key, ...value.assets]);
       const termBytes = publicationTerms(value, terms, articleId, url);
       await publicArtifacts([bytes.toString('utf8'), path, url, ...(tagBytes ? [tagBytes.toString('utf8')] : []), ...(termBytes ? [termBytes.toString('utf8')] : [])], [key, ...value.assets]);
       return { ...allocated, documentDigest: digest(bytes), url, termRegistryRevision: terms.revision, termRegistryDigest: termBytes ? digest(termBytes) : null };
@@ -300,14 +322,14 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     return finish('publish', key, plan, async () => {
       const previous = await repository.read(plan.path, plan.base.head);
       if (plan.expectedRevision ? previous?.revision !== plan.expectedRevision : previous !== null) fail(409, plan.expectedRevision ? 'ARTICLE_CHANGED' : 'ARTICLE_EXISTS');
-      const terms = await termRegistry(plan.base.head), termBytes = Object.hasOwn(plan, 'termRegistryDigest') ? publicationTerms(value, terms, plan.articleId, plan.url) : null;
+      const terms = await termRegistry(plan.base.head, !untermed(value.section)), termBytes = Object.hasOwn(plan, 'termRegistryDigest') ? publicationTerms(value, terms, plan.articleId, plan.url) : null;
       if (Object.hasOwn(plan, 'termRegistryDigest') && (terms.revision !== plan.termRegistryRevision || (termBytes ? digest(termBytes) : null) !== plan.termRegistryDigest)) fail(409, 'TERM_REGISTRY_CHANGED');
       const registry = await tagRegistry(plan.base.head), tagBytes = publicationTags(value, registry, previous?.bytes);
       if (Object.hasOwn(plan, 'tagRegistryDigest')) {
         if (registry.revision !== plan.tagRegistryRevision || (tagBytes ? digest(tagBytes) : null) !== plan.tagRegistryDigest) fail(409, 'TAG_REGISTRY_CHANGED');
       } else if (tagBytes) fail(409, 'LEGACY_PLAN'); // Legacy plans may resume only without adding a new public file.
       await validateAssets(selected, plan.base.head);
-      const bytes = writeDocument(value, articleBody(value, selected, terms.terms, plan.articleId), previous?.bytes, plan);
+      const { bytes } = await publicationDocument(value, selected, terms.terms, previous?.bytes, plan, [key, ...value.assets]);
       if (digest(bytes) !== plan.documentDigest) fail(409, 'DOCUMENT_CHANGED');
       let slugBytes = null;
       if (plan.slug) {
@@ -345,6 +367,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     }
     // Two items writing the same article would collapse into one tree entry,
     // and the second would silently replace the first.
+    const checkWholeRegistry = items.some(item => !untermed(item.section));
     const targets = items.filter(item => item.articleId).map(item => item.articleId);
     if (new Set(targets).size !== targets.length) fail(409, 'DUPLICATE_ARTICLE');
     const fingerprint = digest(items.map(canonical).join('\u0000'));
@@ -352,7 +375,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     // request keys stay one closed set and no extra private lookup appears.
     const plan = await receipts.reserve('publish', key, fingerprint, async () => {
       const base = await repository.snapshot(), date = new Date().toISOString();
-      const terms = await termRegistry(base.head), registry = await tagRegistry(base.head);
+      const terms = await termRegistry(base.head, checkWholeRegistry), registry = await tagRegistry(base.head);
       const slugs = prepared.some(({ value }) => numbered(value)) ? await slugRegistry(base.head) : null;
       let termList = terms.terms, tagList = registry.tags, slugList = slugs?.registry;
       const planned = [], documents = [];
@@ -378,8 +401,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         // Numbers go out in the order of the batch, each after the last.
         if (numbered(value)) ({ slug, registry: slugList } = allocateSlug(slugList, value.section, date));
         const allocated = { articleId, path, date, expectedRevision: value.expectedRevision ?? null, ...(slug ? { slug } : {}) };
-        const bytes = writeDocument(value, articleBody(value, selected, termList, articleId), previous?.bytes, allocated);
-        const url = articleURL(repository.publicOrigin, articleId, readDocument(bytes).metadata, value.section);
+        const { bytes, url } = await publicationDocument(value, selected, termList, previous?.bytes, allocated, forbidden);
         if (!untermed(value.section)) termList = termsWith(termList, articleId, value, url);
         planned.push({ ...allocated, documentDigest: digest(bytes), url }); documents.push(bytes);
       }
@@ -396,7 +418,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     if (!Array.isArray(plan.items) || plan.items.length !== items.length) fail(503);
     plan.items.forEach((item, index) => { if (!uuid(item.articleId) || item.path !== managedPath(item.articleId, items[index].section)) fail(503); });
     return finishBatch(key, plan, async () => {
-      const terms = await termRegistry(plan.base.head), registry = await tagRegistry(plan.base.head);
+      const terms = await termRegistry(plan.base.head, checkWholeRegistry), registry = await tagRegistry(plan.base.head);
       const slugs = plan.slugRegistryDigest ? await slugRegistry(plan.base.head) : null;
       let termList = terms.terms, tagList = registry.tags, slugList = slugs?.registry;
       const files = [];
@@ -412,7 +434,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         }
         tagList = [...tagList, ...tagAdditions(value, tagList, previous?.bytes)];
         await validateAssets(selected, plan.base.head);
-        const bytes = writeDocument(value, articleBody(value, selected, termList, target.articleId), previous?.bytes, target);
+        const { bytes } = await publicationDocument(value, selected, termList, previous?.bytes, target, forbidden);
         if (digest(bytes) !== target.documentDigest) fail(409, 'DOCUMENT_CHANGED', index);
         if (!untermed(value.section)) termList = termsWith(termList, target.articleId, value, target.url);
         files.push({ path: target.path, bytes });
@@ -564,8 +586,8 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       await authenticate(request);
       const params = new URL(request.url).searchParams, operation = params.get('operation');
       const allowed = operation === 'article' ? ['operation', 'articleId', 'section'] : ['operation'];
-      if ([...params.keys()].some(k => !allowed.includes(k) || params.getAll(k).length !== 1) || !['catalog', 'terms', 'articles', 'article', 'asset', 'asset-batch', 'publish', 'publish-batch', 'delete', 'release'].includes(operation)) fail();
-      if (request.method !== (['catalog', 'terms', 'articles', 'article'].includes(operation) ? 'GET' : 'POST')) fail(405);
+      if ([...params.keys()].some(k => !allowed.includes(k) || params.getAll(k).length !== 1) || !['catalog', 'terms', 'term-titles', 'articles', 'article', 'asset', 'asset-batch', 'publish', 'publish-batch', 'delete', 'release'].includes(operation)) fail();
+      if (request.method !== (['catalog', 'terms', 'term-titles', 'articles', 'article'].includes(operation) ? 'GET' : 'POST')) fail(405);
       if (operation === 'release') return response(repository.release ? await repository.release() : { released: false });
       if (operation === 'articles') {
         const base = await readBase(), articles = [];
@@ -583,11 +605,15 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         await publicArtifacts(articles.flatMap(article => [article.title, article.url]), []);
         return response({ articles });
       }
-      if (operation === 'terms') {
-        const base = await readBase(), registry = await termRegistry(base.head);
-        const terms = new Map(normalizeTerms(catalog.terms ?? [], true).map(term => [term.articleId, term]));
-        for (const term of registry.terms) terms.set(term.articleId, term);
-        const publicTerms = [...terms.values()].map(({ title, url }) => ({ title, url }));
+      if (operation === 'terms' || operation === 'term-titles') {
+        const base = await readBase(), registry = await termRegistry(base.head, operation === 'terms');
+        const terms = availableTerms(registry.terms);
+        if (operation === 'term-titles') {
+          const titles = [...new Set(terms.map(term => term.title))];
+          await publicArtifacts(titles, []);
+          return response({ titles });
+        }
+        const publicTerms = terms.map(({ title, url }) => ({ title, url }));
         await publicArtifacts(publicTerms.flatMap(term => [term.title, term.url]), []);
         return response({ terms: publicTerms });
       }

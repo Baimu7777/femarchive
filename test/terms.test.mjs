@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import yaml from 'js-yaml';
 import { createReceiver } from '../publishing/lib/receiver.mjs';
+import { pageTermLinks } from '../publishing/lib/page-term-links.mjs';
 import { createGitHubRepository } from '../publishing/lib/github.mjs';
 import { createReceipts } from '../publishing/lib/receipts.mjs';
 import { token, catalog, fixture, request, memoryObjects, gitService } from './helpers.mjs';
@@ -42,6 +43,125 @@ test('posts remember pending related names as tags and relations without creatin
   const revision = s.remote.files().get(path).sha;
   assert.equal((await publish(s, { ...fixture(), section: 'posts', relatedTerms: [], articleId: article.articleId, expectedRevision: revision })).status, 200);
   assert.deepEqual(metadata(s.remote.text(path)).related_terms, []);
+});
+
+function unavailableTerm(s, id) {
+  const get = s.objects.get;
+  s.objects.get = key => {
+    if (key.endsWith('/' + id)) throw new Error('unavailable term receipt');
+    return get(key);
+  };
+}
+const post = fields => ({ ...fixture(), section: 'posts', ...fields });
+const sendPosts = (s, batch, article) => s.fresh()(batch
+  ? request('publish-batch', { version: 1, confirmed: true, items: [article] }) : request('publish', article));
+
+for (const batch of [false, true]) {
+  test(`posting an article checks only term links it actually publishes (batch=${batch})`, async () => {
+    const s = setup(), term = { articleId: baselineId, title: '目录里的名字', url: `https://website.example/lexicon/${baselineId}/` };
+    s.remote.edit(registryPath, JSON.stringify([term]));
+    unavailableTerm(s, baselineId);
+    assert.equal((await sendPosts(s, batch, post({ html: '<p>独立文章</p>' }))).status, 200);
+    const head = s.remote.head;
+    assert.equal((await sendPosts(s, batch, post({ html: '<p>目录里的名字</p>' }))).status, 503);
+    assert.equal(s.remote.head, head);
+  });
+
+  for (const [field, fields] of [
+    ['tag alias', { tags: ['oldspelling'], newTags: ['oldspelling'] }],
+    ['comment', { comments: ['读过 OldSpelling。'], presentation: 'cards' }],
+    ['baseline-only body term', { html: '<p>读过目录里的名字。</p>' }],
+    ['caption', null],
+    ['Markdown image caption', null],
+  ]) {
+    test(`a ${field} link needs a verified destination before its post is committed (batch=${batch})`, async () => {
+      const term = { articleId: baselineId, title: '目录里的名字', aliases: ['OldSpelling'], url: `/lexicon/${baselineId}/` };
+      const s = setup(field === 'baseline-only body term' ? [term] : []);
+      if (field !== 'baseline-only body term') s.remote.edit(registryPath, JSON.stringify([{ ...term, url: 'https://website.example' + term.url }]));
+      let article;
+      if (!fields) {
+        const receipt = randomUUID(), path = `/images/articles/${randomUUID()}.webp`;
+        s.remote.edit('static' + path, 'image');
+        await s.receipts.saveAsset(receipt, { path, revision: s.remote.files().get('static' + path).sha });
+        const attribute = field === 'caption' ? 'data-caption' : 'alt';
+        article = post({ assets: [receipt], html: `<p><img src="${path}" ${attribute}="OldSpelling"></p>` });
+      } else {
+        article = post(fields);
+      }
+      unavailableTerm(s, baselineId);
+      const head = s.remote.head;
+      assert.equal((await sendPosts(s, batch, article)).status, 503);
+      assert.equal(s.remote.head, head);
+    });
+  }
+
+  test(`retained tags on an update still have their destinations checked (batch=${batch})`, async () => {
+    const s = setup();
+    const created = await sendPosts(s, false, post({ tags: ['旧标签'], newTags: ['旧标签'] }));
+    assert.equal(created.status, 200);
+    const { articleId, revision } = await created.json();
+    s.remote.edit(registryPath, JSON.stringify([{ articleId: baselineId, title: '旧标签', url: `https://website.example/lexicon/${baselineId}/` }]));
+    unavailableTerm(s, baselineId);
+    const head = s.remote.head;
+    assert.equal((await sendPosts(s, batch, post({ articleId, expectedRevision: revision }))).status, 503);
+    assert.equal(s.remote.head, head);
+  });
+}
+
+test('figures and a post/figure batch read only the destinations their pages link', async () => {
+  const s = setup(), term = { articleId: baselineId, title: 'Spelling', url: `https://website.example/lexicon/${baselineId}/` };
+  s.remote.edit(registryPath, JSON.stringify([term]));
+  unavailableTerm(s, baselineId);
+  const figure = { ...fixture(), section: 'figures', categories: [], comments: [], publishDate: '2026-11-24' };
+  const article = post({ html: '<p><code>Spelling</code> and Misspelling</p><a href="https://outside.example/Spelling">Spelling</a>' });
+  assert.equal((await s.fresh()(request('publish', figure))).status, 200);
+  const result = await s.fresh()(request('publish-batch', { version: 1, confirmed: true, items: [article, figure] }));
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).items.length, 2);
+  const head = s.remote.head;
+  assert.equal((await s.fresh()(request('publish-batch', { version: 1, confirmed: true, items: [article, fixture()] }))).status, 503);
+  assert.equal(s.remote.head, head);
+});
+
+test('a rejected Latin boundary skips the whole match and resumes at the next word', async () => {
+  const term = { articleId: baselineId, title: '词', url: `/lexicon/${baselineId}/` };
+  const otherId = randomUUID(), longer = { articleId: otherId, title: 'A词', url: `/lexicon/${otherId}/` };
+  const s = setup([term, longer]);
+  unavailableTerm(s, baselineId);
+  assert.equal((await sendPosts(s, false, post({ comments: ['XA词。'] }))).status, 200);
+  assert.equal((await sendPosts(s, false, post({ comments: ['XA词，词。'] }))).status, 503);
+});
+
+test('a lexicon page skips its own name before matching other public terms', async () => {
+  const s = setup([{ articleId: baselineId, title: '词尾', url: `/lexicon/${baselineId}/` }]);
+  const created = await publish(s, { ...fixture(), title: '前词尾' });
+  assert.equal(created.status, 200);
+  const { articleId, revision } = await created.json();
+  unavailableTerm(s, baselineId);
+  const head = s.remote.head;
+  assert.equal((await s.fresh()(request('publish', { ...fixture(), articleId, expectedRevision: revision, title: '前词尾', html: '<p>前词尾</p>' }))).status, 503);
+  assert.equal(s.remote.head, head);
+});
+
+test('relative term links resolve against the published page address', () => {
+  const origin = 'https://website.example', term = { articleId: baselineId, title: '词', url: origin + '/lexicon/entry/' };
+  const links = pageTermLinks([term], origin);
+  const document = { metadata: {}, body: '<a href="../entry/">其他页面</a>' };
+  assert.deepEqual([...links(document, origin + '/lexicon/article/')], [term]);
+});
+
+test('tag matching can read public titles without fetching private receipts for unrelated links', async () => {
+  const s = setup();
+  const term = { articleId: baselineId, title: '配套词条', url: `https://website.example/lexicon/${baselineId}/` };
+  s.remote.edit(registryPath, JSON.stringify([term]));
+  const get = s.objects.get;
+  s.objects.get = key => { if (key.endsWith('/' + baselineId)) throw new Error(); return get(key); };
+  const titles = () => s.fresh()(request('term-titles'));
+  assert.deepEqual(await (await titles()).json(), { titles: [term.title] });
+  const secret = randomUUID();
+  s.objects.data.set('requests/publish/' + secret, {});
+  s.remote.edit(registryPath, JSON.stringify([{ ...term, title: secret }]));
+  assert.equal((await titles()).status, 400);
 });
 
 test('confirmed lexicon publication atomically registers and renames its one public term', async () => {
