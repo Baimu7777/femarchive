@@ -33,22 +33,88 @@
     let walinePageviewAbort = null;
     let walinePageviewModulePromise = null;
 
-    const watchedCommentCounts = new WeakSet();
     const loadedCommentCounts = new WeakMap();
     const readCountTarget = document.querySelector('[data-comment-read-count]');
-    let commentHeadingVisible = false;
-    const recordReadCount = () => {
-      if (!commentHeadingVisible || document.visibilityState !== 'visible') return;
-      const value = readCountTarget.textContent.trim();
-      if (!/^\d+$/.test(value)) return;
+    const commentThread = readCountTarget && document.querySelector('#waline');
+    const visibleReplies = new Set();
+    const commentReadPrefix = 'femarchive:comment-read:' + walineServerURL + ':';
+    const firstVisitKey = commentReadPrefix + 'first-activity-visit';
+    const commentReadKey = (target) => commentReadPrefix + target.dataset.path;
+    const commentTimeKey = (target) => commentReadKey(target) + ':time';
+    const commentCountKey = (target) => commentReadKey(target) + ':count';
+    const hasCommentActivity = (target) => /^\/(posts|lexicon)\//.test(target.dataset.path);
+    const readStoredNumber = (key) => {
       try {
-        localStorage.setItem(commentReadKey(readCountTarget), value);
+        const value = localStorage.getItem(key);
+        return value !== null && /^\d+$/.test(value) ? Number(value) : null;
+      } catch {
+        return null;
+      }
+    };
+    const storeNumber = (key, value) => {
+      try {
+        if (readStoredNumber(key) !== value) localStorage.setItem(key, String(value));
       } catch {}
     };
-    const commentReadKey = (target) => 'femarchive:comment-read:' + walineServerURL + ':' + target.dataset.path;
+    let firstVisit = readStoredNumber(firstVisitKey);
+    let commentTimes = {};
+    let unreadReplyLabel;
+    let activityRequest;
+    let activityLoadedAt = 0;
+
+    const latestCommentTime = (target) => {
+      const path = target.dataset.path;
+      const normalized = path.replace(/\/+$/, '') + '/';
+      try {
+        return commentTimes[decodeURI(normalized)] ?? 0;
+      } catch {
+        return 0;
+      }
+    };
+    const recordVisibleComments = () => {
+      if (!visibleReplies.size || document.visibilityState !== 'visible') return;
+      if (hasCommentActivity(readCountTarget)) {
+        const key = commentTimeKey(readCountTarget);
+        const previous = readStoredNumber(key) ?? 0;
+        let latest = previous;
+        for (const reply of visibleReplies) {
+          const time = Number(reply.dataset.commentTime);
+          if (Number.isSafeInteger(time) && time > latest && time <= Date.now()) latest = time;
+        }
+        if (latest > previous) storeNumber(key, latest);
+      } else {
+        const count = loadedCommentCounts.get(readCountTarget)?.count;
+        if (count != null) storeNumber(commentCountKey(readCountTarget), count);
+      }
+    };
+    const syncBadges = () => {
+      for (const target of document.querySelectorAll('.waline-comment-count')) {
+        loadedCommentCounts.get(target)?.updateBadge();
+      }
+    };
+    const getCommentActivity = () => {
+      if (activityRequest) return activityRequest;
+      if (Date.now() - activityLoadedAt < 30000) return Promise.resolve(commentTimes);
+
+      activityRequest = fetch('/api/article-activity', { signal: AbortSignal.timeout(10000) })
+        .then(response => {
+          if (!response.ok) throw new Error('Article activity unavailable');
+          return response.json();
+        })
+        .then(times => {
+          if (!times || typeof times !== 'object' || Array.isArray(times)) throw new Error('Invalid article activity');
+          commentTimes = times;
+          activityLoadedAt = Date.now();
+          syncBadges();
+          return times;
+        })
+        .finally(() => { activityRequest = null; });
+      return activityRequest;
+    };
+    const refreshCommentActivity = () => { getCommentActivity().catch(() => {}); };
+
     const watchCommentCount = (target) => {
-      if (watchedCommentCounts.has(target)) return;
-      watchedCommentCounts.add(target);
+      if (loadedCommentCounts.has(target)) return;
       const container = target.closest('.card-comment-count');
       // A list restored after a search already carries the badge element.
       const existingBadge = container?.nextElementSibling?.classList.contains('comment-unread-badge') ? container.nextElementSibling : null;
@@ -58,37 +124,73 @@
         badge.hidden = true;
         container.after(badge);
       }
-      const updateBadge = () => {
-        if (!badge) return;
-        try {
-          const current = target.textContent.trim();
-          if (!/^\d+$/.test(current)) return;
-          const key = commentReadKey(target);
-          const previous = localStorage.getItem(key);
-          if (previous === null) localStorage.setItem(key, current);
-          const unread = previous === null ? 0 : Number(current) - Number(previous);
-          badge.hidden = unread <= 0;
-          badge.textContent = unread > 0 ? unread + ' 条新回应' : '';
-        } catch {}
+
+      const state = {
+        count: null,
+        updateBadge() {
+          if (!badge || !unreadReplyLabel) return;
+          const key = commentCountKey(target);
+          const legacyCount = readStoredNumber(commentReadKey(target));
+          const previous = readStoredNumber(key) ?? legacyCount;
+          const label = unreadReplyLabel(state.count, previous, latestCommentTime(target),
+            readStoredNumber(commentTimeKey(target)), firstVisit, legacyCount !== null);
+          if (previous === null && state.count !== null && !label) storeNumber(key, state.count);
+          badge.hidden = !label;
+          if (badge.textContent !== label) badge.textContent = label;
+        },
       };
+      loadedCommentCounts.set(target, state);
+      state.updateBadge();
+
       new MutationObserver(() => {
-        if (target === readCountTarget) recordReadCount();
-        if (!badge) return;
-        loadedCommentCounts.set(target, updateBadge);
-        updateBadge();
+        const value = target.textContent.trim();
+        if (!/^\d+$/.test(value)) return;
+        state.count = Number(value);
+        if (target === readCountTarget) recordVisibleComments();
+        state.updateBadge();
       }).observe(target, { childList: true, characterData: true, subtree: true });
     };
 
-    if (readCountTarget && 'IntersectionObserver' in window) {
-      const heading = document.querySelector('#comments .comment-panel__heading');
-      if (heading) {
-        new IntersectionObserver(([entry]) => {
-          commentHeadingVisible = entry.isIntersecting;
-          recordReadCount();
-        }).observe(heading);
-        document.addEventListener('visibilitychange', recordReadCount);
-      }
+    if (commentThread && 'IntersectionObserver' in window) {
+      const observedReplies = new Set();
+      const observer = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting && observedReplies.has(target)) visibleReplies.add(target);
+          else visibleReplies.delete(target);
+        }
+        recordVisibleComments();
+      });
+      const watchReplies = () => {
+        for (const reply of observedReplies) {
+          if (!commentThread.contains(reply) || !reply.dataset.commentTime) {
+            observer.unobserve(reply);
+            observedReplies.delete(reply);
+            visibleReplies.delete(reply);
+          }
+        }
+        for (const reply of commentThread.querySelectorAll('.wl-time[data-comment-time]')) {
+          if (observedReplies.has(reply)) continue;
+          observedReplies.add(reply);
+          observer.observe(reply);
+        }
+      };
+      new MutationObserver(watchReplies).observe(commentThread, {
+        childList: true, subtree: true, attributeFilter: ['data-comment-time'],
+      });
+      watchReplies();
     }
+
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const badge = event.target.closest('.comment-unread-badge:not([hidden])');
+      const card = badge?.closest('.archive-card__inner');
+      if (!card) return;
+
+      event.preventDefault();
+      const destination = new URL(card.href);
+      destination.hash = 'comments';
+      window.location.assign(destination);
+    });
 
     // Several callers ask for a refresh in the same moment (page load, the
     // list filter, a search result). They share one request to the comment
@@ -101,6 +203,9 @@
       const targets = Array.from(scope.querySelectorAll('.waline-comment-count')).filter((item) => item.dataset.path);
       if (!targets.length) return;
       targets.forEach(watchCommentCount);
+      if (targets.some(target => target.closest('.card-comment-count') && hasCommentActivity(target))) {
+        refreshCommentActivity();
+      }
 
       if (commentCountQueued) return;
       commentCountQueued = true;
@@ -160,12 +265,31 @@
     window.refreshWalineCommentCounts = refreshWalineCommentCounts;
     window.refreshWalinePageviewCounts = refreshWalinePageviewCounts;
     refreshWalineCommentCounts();
+    if (walineServerURL) {
+      firstVisit ??= Date.now();
+      storeNumber(firstVisitKey, firstVisit);
+      import('/js/comment-unread.js').then(module => {
+        unreadReplyLabel = module.unreadReplyLabel;
+        syncBadges();
+      }).catch(() => {});
+    }
+    const hasArticleCards = () => document.querySelector(
+      '.card-comment-count .waline-comment-count[data-path^="/posts/"], .card-comment-count .waline-comment-count[data-path^="/lexicon/"]'
+    );
+    const resyncComments = () => {
+      syncBadges();
+      recordVisibleComments();
+      if (hasArticleCards()) refreshCommentActivity();
+    };
     window.addEventListener('pageshow', (event) => {
-      if (!event.persisted) return;
-      for (const target of document.querySelectorAll('.waline-comment-count')) {
-        loadedCommentCounts.get(target)?.();
-      }
-      refreshWalineCommentCounts();
+      resyncComments();
+      if (event.persisted) refreshWalineCommentCounts();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') resyncComments();
+    });
+    window.addEventListener('storage', (event) => {
+      if (!event.key || event.key.startsWith(commentReadPrefix)) syncBadges();
     });
     refreshWalinePageviewCounts();
 
@@ -468,7 +592,7 @@
           const [{ rankArticleCards }, cards, times] = await Promise.all([
             import('/js/article-activity.js'),
             readJSON(manifestURL),
-            readJSON('/api/article-activity'),
+            getCommentActivity(),
           ]);
           if (!Array.isArray(cards) || !times || typeof times !== 'object' || Array.isArray(times)) return;
 
