@@ -199,6 +199,12 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
   /** The term records this article's own body may link, its own left out. */
   const linkableTerms = (terms, articleId) => terms.filter(term => term.articleId !== articleId)
     .map(term => ({ names: [term.title, ...(term.aliases ?? [])], path: new URL(term.url).pathname }));
+  // A legacy entry may choose any same-origin permalink. Use the known Hugo
+  // section from the imports, catalog or current batch when one is available.
+  const catalogLexicon = new Set((Array.isArray(catalog?.terms) ? catalog.terms : []).map(term => term?.articleId));
+  const batchSections = new WeakMap();
+  const sectionOf = term => batchSections.get(term) ?? importedPosts?.[term.articleId]?.section
+    ?? (Object.hasOwn(importedArticles, term.articleId) || catalogLexicon.has(term.articleId) ? 'lexicon' : undefined);
   const pageMatchers = new WeakMap();
   async function publicationDocument(value, selected, terms, previous, plan, forbidden) {
     const body = publicBody(value.html, value.comments, selected.map(a => a.path), value.presentation, value.commentImages, linkableTerms(terms, plan.articleId), value.commentKinds ?? null, value.commentOrphans ?? null);
@@ -209,7 +215,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     const selfPath = value.section ? undefined : new URL(url).pathname;
     let matchPage = selfPath ? undefined : pageMatchers.get(terms);
     if (!matchPage) {
-      matchPage = pageTermLinks(availableTerms(terms), repository.publicOrigin, selfPath);
+      matchPage = pageTermLinks(availableTerms(terms), repository.publicOrigin, selfPath, sectionOf);
       if (!selfPath) pageMatchers.set(terms, matchPage);
     }
     const targets = matchPage(document, url);
@@ -228,8 +234,11 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     if (checkWholeRegistry) await publicArtifacts(normalized.flatMap(termFields), []);
     return { terms: normalized, revision: file.revision };
   }
-  const termsWith = (terms, articleId, value, url) => [...terms.filter(term => term.articleId !== articleId),
-    { articleId, title: value.title, ...(value.aliases?.length ? { aliases: [...value.aliases] } : {}), url }];
+  function termsWith(terms, articleId, value, url) {
+    const entry = { articleId, title: value.title, ...(value.aliases?.length ? { aliases: [...value.aliases] } : {}), url };
+    batchSections.set(entry, value.section ?? 'lexicon');
+    return [...terms.filter(term => term.articleId !== articleId), entry];
+  }
   const termRegistryBytes = terms => Buffer.from(`${JSON.stringify(normalizeTerms(terms, false, 'TERM_RECORD_INVALID'), null, 2)}\n`);
   // A figure's page is not a lexicon term: her name in another article is
   // never turned into a link, and the forum's term list does not carry her.

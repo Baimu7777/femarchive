@@ -69,13 +69,15 @@ for (const batch of [false, true]) {
 
   for (const [field, fields] of [
     ['tag alias', { tags: ['oldspelling'], newTags: ['oldspelling'] }],
+    ['linked heading', { html: '<h2>目录里的名字</h2>' }],
+    ['typographic comment', { comments: ['等...再看。'] }],
     ['comment', { comments: ['读过 OldSpelling。'], presentation: 'cards' }],
     ['baseline-only body term', { html: '<p>读过目录里的名字。</p>' }],
     ['caption', null],
     ['Markdown image caption', null],
   ]) {
     test(`a ${field} link needs a verified destination before its post is committed (batch=${batch})`, async () => {
-      const term = { articleId: baselineId, title: '目录里的名字', aliases: ['OldSpelling'], url: `/lexicon/${baselineId}/` };
+      const term = { articleId: baselineId, title: '目录里的名字', aliases: ['OldSpelling', '等…再看'], url: '/lexicon/public-slug/' };
       const s = setup(field === 'baseline-only body term' ? [term] : []);
       if (field !== 'baseline-only body term') s.remote.edit(registryPath, JSON.stringify([{ ...term, url: 'https://website.example' + term.url }]));
       let article;
@@ -148,6 +150,66 @@ test('relative term links resolve against the published page address', () => {
   const links = pageTermLinks([term], origin);
   const document = { metadata: {}, body: '<a href="../entry/">其他页面</a>' };
   assert.deepEqual([...links(document, origin + '/lexicon/article/')], [term]);
+});
+
+test('a news name cannot hide a shorter browser-linked lexicon name', async () => {
+  const s = setup([{ articleId: baselineId, title: '女权', url: `/lexicon/${baselineId}/` }]);
+  const news = { articleId: randomUUID(), title: '女权新闻', url: 'https://website.example/news/262001/' };
+  s.remote.edit(registryPath, JSON.stringify([news]));
+  unavailableTerm(s, baselineId);
+  const head = s.remote.head;
+  assert.equal((await sendPosts(s, false, post({ comments: ['女权新闻'] }))).status, 503);
+  assert.equal(s.remote.head, head);
+});
+
+test('news records are checked for explicit destinations while lexicon names drive tag and browser links', () => {
+  const origin = 'https://website.example', news = { title: '新闻标题', url: origin + '/news/262001/' };
+  const links = pageTermLinks([news], origin, undefined, () => 'news');
+  const destinations = body => [...links({ metadata: { tags: [news.title] }, body }, origin + '/posts/test/')];
+  assert.deepEqual(destinations(news.title), []);
+  assert.deepEqual(destinations('[新闻](</news/262001/>)'), [news]);
+});
+
+test('custom permalinks with unknown section cannot mask a lexicon mention', () => {
+  const origin = 'https://website.example';
+  const term = { title: '词条', url: origin + '/lexicon/entry/' };
+  const custom = { title: '词条与报道', url: origin + '/custom/' };
+  const links = pageTermLinks([term, custom], origin);
+  assert.deepEqual(links({ metadata: {}, body: '词条与报道' }, origin + '/posts/test/'), new Set([term, custom]));
+});
+
+test('a historical lexicon entry with a news permalink is checked by title and tag', async () => {
+  const term = { articleId: baselineId, title: '特殊词条', url: 'https://website.example/news/old/' };
+  for (const terms of [[term], []]) {
+    const s = setup(terms);
+    s.remote.edit(registryPath, JSON.stringify([term]));
+    unavailableTerm(s, baselineId);
+    for (const article of [post({ comments: [term.title] }), post({ tags: [term.title], newTags: [term.title] })]) {
+      const head = s.remote.head;
+      assert.equal((await sendPosts(s, false, article)).status, 503);
+      assert.equal(s.remote.head, head);
+    }
+  }
+});
+
+test('existing anchors are checked inside headings while their plain text stays unlinked', () => {
+  const origin = 'https://website.example', term = { title: '词', url: origin + '/lexicon/entry/' };
+  const links = pageTermLinks([term], origin);
+  for (const level of [1, 2, 3, 4]) {
+    const prefix = '#'.repeat(level) + ' ';
+    const matches = text => [...links({ metadata: {}, body: prefix + text }, origin + '/posts/test/')];
+    assert.deepEqual(matches('词'), []);
+    assert.deepEqual(matches('[内链](</lexicon/entry/>)'), [term]);
+  }
+});
+
+test('browser names include punctuation rendered by the Hugo typographer', () => {
+  const origin = 'https://website.example';
+  for (const [name, source] of [['等…再看', '等...再看'], ['a—b', 'a---b'], ['a–b', 'a--b'], ['it’s', "it's"], ['“hello”', '"hello"'], ['‘hello’', "'hello'"]]) {
+    const term = { title: name, url: origin + '/lexicon/entry/' };
+    const links = pageTermLinks([term], origin);
+    assert.deepEqual([...links({ metadata: {}, body: source }, origin + '/posts/test/')], [term], source);
+  }
 });
 
 test('tag matching can read public titles without fetching private receipts for unrelated links', async () => {
