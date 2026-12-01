@@ -26,9 +26,9 @@ build:
 
 # 二、违规成员
 
-1. 对于申请人：**退回/拒绝/永拒**<br>
-    a. 普通的答案或主页修改仅作<span style="color: red;"><strong>退回</strong></span>处理，申请人随时可以修改重新申请；<br>
-    b. 对主页含有大量（≥5条）阍恋、弱役、追星话题，或明显厌女言论的申请人，作<span style="color: red;"><strong>拒绝</strong></span>处理，需要7天冷却后才能再次申请；<br>
+1. <span id="申请人">对于申请人</span>：**退回/拒绝/永拒**<br>
+    a. 若主页和答案存在疑问，申请会被<span style="color: red;"><strong>退回</strong></span>，退回时会在系统界面或由组员私聊告知疑问，解答后可再次进行申请。<br>
+    b. 如主页和回答明显违背上述成员要求，申请会被<span style="color: red;"><strong>拒绝</strong></span>，请在拒绝期重新清理自己主页并补充作答，解释缘由。<br>
     c. 主页性别标注为男、明显能确定为男性身份的，<span style="color: red;"><strong>永拒</strong></span>。<br>
 2. 对于组员：<br>
     a. 普通违规如使用忤女词、主页有不符合成员要求的内容等，大家互相提醒，共同进步。<br>
