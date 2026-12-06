@@ -9,6 +9,7 @@
     {{ partial "header.html" . }}
   {{ end }}
   <main class="site-main">
+    <p class="report-selection-hint shell">选中页面文字，可复制或纠错。</p>
     {{ block "main" . }}{{ end }}
   </main>
 {{ partial "footer.html" . }}
@@ -17,6 +18,7 @@
 <script src="{{ "js/site.js" | relURL }}?v={{ readFile "static/js/site.js" | md5 }}" defer></script>
 <script src="{{ "js/code-copy.js" | relURL }}?v={{ readFile "static/js/code-copy.js" | md5 }}" defer></script>
 <script src="{{ "js/lexicon-peek.js" | relURL }}?v={{ readFile "static/js/lexicon-peek.js" | md5 }}" defer data-lexicon-index="{{ "lexicon/index.json" | relURL }}"></script>
+  <script type="module" src="{{ "/js/feedback.js" | relURL }}?v={{ readFile "static/js/feedback.js" | md5 }}"></script>
   {{ block "scripts" . }}{{ end }}
 
 </body>

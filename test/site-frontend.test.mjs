@@ -38,3 +38,14 @@ test('the search index and the search page cover figures as well', () => {
   assert.match(read('layouts/index.json.json'), /slice "posts" "news" "figures"/);
   assert.match(read('layouts/search/list.html'), /data-search-scope="figures"/);
 });
+
+test('global search covers terms and public pages from both navigation bars', () => {
+  const index = read('layouts/index.json.json');
+  assert.match(index, /"lexicon"/);
+  assert.match(index, /"aliases"/);
+  assert.match(index, /"affairs"/);
+  assert.match(read('layouts/search/list.html'), /data-search-scope="lexicon"/);
+  for (const file of ['layouts/partials/mobile-nav.html','layouts/partials/header.html']) {
+    assert.match(read(file), /"search-link.html"/);
+  }
+});

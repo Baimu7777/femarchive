@@ -5990,3 +5990,66 @@ html.skip-home-intro .home-content { margin-top: 0; }
 .home-lexicon-card__title { margin: 0; font-size: 1rem; line-height: 1.5; }
 .home-lexicon-card__summary { margin: 8px 0 0; color: #608477; font-size: .88rem; line-height: 1.65; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .home-lexicon-card__link:hover .home-lexicon-card__title { color: #285b4c; text-decoration: underline; text-underline-offset: 4px; }
+
+.report-selection-hint {
+  margin: 0 0 12px;
+  color: var(--text-soft);
+  font-size: .875rem;
+}
+.report-selection-action {
+  position: fixed;
+  z-index: 100;
+  transform: translate(-50%, -100%);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 18px;
+  background: var(--accent-deep);
+  color: #fff;
+}
+.report-selection-action button {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.report-selection-action button:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, .16);
+}
+.report-selection-action[hidden], .report-form [hidden] { display: none; }
+.report-form__quote, .report-location-notice, .report-item__selection {
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--accent-deep);
+  overflow-wrap: anywhere;
+}
+.report-form__quote button, .report-item__selection a { margin-inline-end: 8px; }
+.report-form__quote button { margin-inline-start: 10px; padding: 4px 10px; }
+::highlight(report-correction) { background-color: #f6e497; color: #23231b; }
+
+.library-search-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 36px;
+  color: var(--accent-deep);
+}
+.library-search-link svg { flex: none; }
+.library-search-link.is-active { border-radius: 9px; background: #e6f3ed; }
+.search-more {
+  margin-top: 20px;
+  padding: 8px 16px;
+  border: 1px solid var(--line-mid);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--accent-deep);
+  font: inherit;
+}
+@media (max-width: 360px) {
+  .mobile-library-nav a.library-search-link { padding: 0 5px; min-width: 29px; }
+}

@@ -1,3 +1,4 @@
+import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
 import {submitComment} from './notification-transport.js';
@@ -24,13 +25,32 @@ async function request(server, query, options = {}) {
   return data.data;
 }
 function mountEditor(root, { onSubmitted } = {}) {
-  const form=root.querySelector('form'), detail=form.elements.detail, status=root.querySelector('[data-report-status]'), button=form.querySelector('button');
+  const form=root.querySelector('form'), detail=form.elements.detail, status=root.querySelector('[data-report-status]'), button=form.querySelector('button[type=submit]');
   let token='', widget, initialized=false, sending=false, disposed=false;
-  const page=root.dataset.page, replyId=root.dataset.replyId;
-  const key=()=>`archive-report-draft:${replyId ? JSON.stringify([page, replyId]) : page || 'website'}`;
-  const save=()=>{try{sessionStorage.setItem(key(),detail.value);}catch{}};
-  const load=()=>{try{detail.value=sessionStorage.getItem(key())||'';}catch{detail.value='';}};
+  const replyId=root.dataset.replyId;
+  const page=()=>root.dataset.page;
+  const quoteBox=root.querySelector('[data-report-quote]');
+  let quote=null;
+  const setQuote=value=>{
+    quote=value;
+    quoteBox.hidden=!value;
+    quoteBox.querySelector('q').textContent=value?.text || '';
+  };
+  quoteBox.querySelector('button').addEventListener('click',()=>{setQuote(null);save();});
+  const key=()=>`archive-report-draft:${replyId ? JSON.stringify([page(), replyId]) : page() || 'website'}`;
+  const save=()=>{try{sessionStorage.setItem(key(),packReport(detail.value,quote));}catch{}};
+  const load=()=>{
+    detail.value='';
+    try{
+      const saved=sessionStorage.getItem(key());
+      if(saved===null)return;
+      const draft=unpackReport(saved);
+      detail.value=draft.text;
+      setQuote(draft.quote);
+    }catch{}
+  };
   load(); detail.addEventListener('input',save);
+  root.addEventListener('feedback-page-change',()=>{setQuote(null);load();});
   async function start(){
     if(initialized)return;initialized=true;
     if(!root.dataset.key){status.textContent='申报验证尚未配置，请联系网站维护者。';button.disabled=true;return;}
@@ -48,13 +68,15 @@ function mountEditor(root, { onSubmitted } = {}) {
     event.preventDefault();if(sending)return;
     const text=detail.value.trim();if(!text){detail.focus();return;}
     if(!token){status.textContent='请先完成下方提交验证。';start();return;}
-    const snapshot=detail.value;
+    const snapshot=detail.value, submittedQuote=quote, submittedPage=page();
     sending=true;button.disabled=true;status.textContent='正在提交…';
     try{
+      const comment=packReport(text,submittedQuote);
       const id=prepareAnonymousIdentity(localStorage,root.dataset.server,()=>crypto.randomUUID());
-      await request(root.dataset.server,'?lang=zh-CN',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nick:form.elements.nick.value.trim()||`匿名·${id||crypto.randomUUID().slice(0,12)}`,comment:text,url:reportPath(page),ua:navigator.userAgent,turnstile:token,...(replyId?{pid:replyId,rid:root.dataset.rootId||replyId}:{})})});
-      if(detail.value===snapshot){
+      await request(root.dataset.server,'?lang=zh-CN',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nick:form.elements.nick.value.trim()||`匿名·${id||crypto.randomUUID().slice(0,12)}`,comment,url:reportPath(submittedPage),ua:navigator.userAgent,turnstile:token,...(replyId?{pid:replyId,rid:root.dataset.rootId||replyId}:{})})});
+      if(detail.value===snapshot && quote===submittedQuote && page()===submittedPage){
         detail.value='';
+        setQuote(null);
         try{sessionStorage.removeItem(key());}catch{}
       }
       try{localStorage.removeItem(cacheKey(root.dataset.server));}catch{}
@@ -66,6 +88,7 @@ function mountEditor(root, { onSubmitted } = {}) {
   });
   return {
     isSending:()=>sending,
+    setQuote(value){setQuote(value);save();},
     dispose(){
       disposed=true;
       if(widget!=null)window.turnstile?.remove(widget);
@@ -89,7 +112,7 @@ async function mountHome(root){
     if(redrawPending)draw();
     if(restoreFocus){
       const replacement=Array.from(list.querySelectorAll('[data-report-reply]'))
-        .find(candidate=>candidate.dataset.reportReply===button.dataset.reportReply);
+        .find(candidate=>candidate.dataset.reportReply===button.dataset.reportReply && candidate.textContent===button.textContent);
       (button.isConnected?button:replacement)?.focus({preventScroll:true});
     }
   };
@@ -144,9 +167,10 @@ async function mountHome(root){
     const floor=floors.get(node);
     item.id=`report-${encodeURIComponent(JSON.stringify([node.path,node.id]))}`;
     const author=value=>value?.nick?.startsWith('匿名·')?'匿名':value?.nick||'匿名';
-    const plain=value=>typeof value?.orig==='string'
+    const read=value=>unpackReport(typeof value?.orig==='string'
       ? value.orig
-      : new DOMParser().parseFromString(value?.comment||'','text/html').body.textContent;
+      : new DOMParser().parseFromString(value?.comment||'','text/html').body.textContent);
+    const {text:body,quote}=read(comment);
     if(!isReply){
       const heading=document.createElement('a');heading.textContent=source.title;heading.href=source.path||'/#feedback';item.append(heading);
     }
@@ -166,14 +190,27 @@ async function mountHome(root){
       }
     }
     item.append(context);
+    if(!isReply&&quote){
+      const original=document.createElement('a');
+      original.className='report-item__location';
+      original.href=reportLink(source.path,quote);
+      original.title='定位原文';
+      const excerpt=document.createElement('q');
+      excerpt.textContent=quote.text;
+      original.append(excerpt);
+      const location=document.createElement('p');
+      location.className='report-item__selection';
+      location.append(original);
+      item.append(location);
+    }
     if(isReply&&node.parent){
       const excerpt=document.createElement('blockquote');excerpt.className='report-item__quote';
-      const original=plain(node.parent.comment).replace(/\s+/gu,' ').trim();
+      const original=read(node.parent.comment).text.replace(/\s+/gu,' ').trim();
       excerpt.textContent=original.length>36?original.slice(0,36)+'…':original;
       if(original)item.append(excerpt);
     }
     const text=document.createElement('p');text.className='report-item__text';text.id=`report-text-${++sequence}`;
-    text.textContent=plain(comment);item.append(text);
+    text.textContent=body;item.append(text);
     const toggle=document.createElement('button');toggle.type='button';toggle.className='report-item__expand';toggle.textContent='展开全文';toggle.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',text.id);
     toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));text.classList.toggle('is-expanded',open);toggle.textContent=open?'收起':'展开全文';});item.append(toggle);
     const footer=document.createElement('div');
@@ -289,5 +326,30 @@ async function mountHome(root){
 }
 if(typeof document!=='undefined'){
  document.querySelectorAll('[data-feedback-home]').forEach(mountHome);
- document.querySelectorAll('[data-feedback-editor]').forEach(root=>mountEditor(root));
+ const editors=new Map(Array.from(document.querySelectorAll('[data-feedback-editor]'),root=>[root,mountEditor(root)]));
+ const articleEditor=document.querySelector('#report-problem [data-feedback-editor]');
+ const siteEditor=document.querySelector('[data-feedback-home] [data-feedback-editor]');
+ function open(root,quote){
+   const editor=editors.get(root);
+   if(quote)editor.setQuote(quote);
+   root.closest('details').open=true;
+   root.querySelector('textarea').focus();
+ }
+ if(siteEditor){
+   try{
+     const pending=sessionStorage.getItem('archive-report-selection');
+     if(pending&&location.hash==='#feedback'){
+       const {quote}=unpackReport(pending);
+       if(quote){open(siteEditor,quote);sessionStorage.removeItem('archive-report-selection');}
+     }
+   }catch{}
+ }
+ mountCorrectionSelection(articleEditor&&document.querySelector('.article-content'),(quote,dialogEditor)=>{
+   if(dialogEditor){open(dialogEditor,quote);return;}
+   if(articleEditor){open(articleEditor,quote);return;}
+   if(siteEditor){open(siteEditor,quote);return;}
+   try{sessionStorage.setItem('archive-report-selection',packReport('',quote));}
+   catch{}
+   location.assign('/#feedback');
+ });
 }

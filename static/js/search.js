@@ -7,6 +7,11 @@
   const meta = document.getElementById('searchMeta');
   const results = document.getElementById('searchResults');
   const empty = document.getElementById('searchEmpty');
+  const more = document.getElementById('searchMore');
+  const scopeSections = new Set(['posts','lexicon','news','figures']);
+  let found = [];
+  let shown = 0;
+  let searchVersion = 0;
   const scopeButtons = Array.from(document.querySelectorAll('[data-search-scope]'));
   const indexUrl = page.dataset.indexUrl || '/index.json';
 
@@ -75,8 +80,15 @@
     return `<div class="archive-chip-row archive-chip-row--bottom">${tags}</div>`;
   };
 
-  const renderCard = (item) => {
-    const summary = item.description || item.summary || String(item.content || '').slice(0, 120);
+  const renderCard = (item, words) => {
+    const body = item.content || '';
+    const lower = body.toLowerCase();
+    const match = words.map(word => lower.indexOf(word)).filter(index => index >= 0).sort((a,b) => a-b)[0];
+    const start = match == null ? 0 : Math.max(0, match - 26);
+    const summary = match == null ? (item.description || item.summary || body).slice(0, 130)
+      : (start ? '…' : '') + body.slice(start, start + 130) + (start + 130 < body.length ? '…' : '');
+    const discussed = scopeSections.has(item.section);
+    const threadPath = item.commentPath || item.url;
     const author = item.author || item.type || '';
 
     return `
@@ -96,8 +108,7 @@
               ${buildTagRow(item)}
             </div>
             <div class="archive-card__foot-right">
-              ${renderCommentCount(item.url)}
-              ${renderPageviewCount(item.url)}
+              ${discussed ? renderCommentCount(threadPath) + renderPageviewCount(threadPath) : ''}
               <span class="archive-card__more">阅读全文 →</span>
             </div>
           </div>
@@ -114,74 +125,73 @@
     });
   };
 
-  const renderCards = (items, keyword) => {
-    if (!items.length) {
-      results.innerHTML = '';
-      empty.hidden = false;
-      meta.textContent = keyword ? `没有找到与“${keyword}”相关的内容。` : '输入关键词后开始检索。';
+  const appendCards = () => {
+    const next = found.slice(shown, shown + 20);
+    results.insertAdjacentHTML('beforeend', next.map(item => renderCard(item, lastWords)).join(''));
+    shown += next.length;
+    more.hidden = shown >= found.length;
+    window.refreshWalineCommentCounts?.(results);
+    window.refreshWalinePageviewCounts?.(results);
+  };
+  let lastWords = [];
+
+  const runSearch = async () => {
+    const version = ++searchVersion;
+    const keyword = input.value.trim();
+    const scope = currentScope;
+    const next = new URLSearchParams();
+    if (keyword) next.set('q', keyword);
+    if (scope !== 'all') next.set('scope', scope);
+    window.history.replaceState({}, '', window.location.pathname + (next.size ? '?' + next : ''));
+
+    results.replaceChildren();
+    empty.hidden = true;
+    more.hidden = true;
+    if (!keyword) {
+      meta.textContent = '输入关键词后开始检索。';
       return;
     }
 
-    empty.hidden = true;
-    meta.textContent = keyword ? `找到 ${items.length} 条与“${keyword}”相关的结果。` : `当前共载入 ${items.length} 条可搜索内容。`;
-
-    results.innerHTML = items.map(renderCard).join('');
-
-    if (typeof window.refreshWalineCommentCounts === 'function') {
-      window.refreshWalineCommentCounts(results);
+    const words = keyword.normalize('NFKC').toLowerCase().split(/\s+/u);
+    meta.textContent = '正在搜索…';
+    let data;
+    try {
+      data = await loadIndex();
+    } catch {
+      if (version === searchVersion) showFailure();
+      return;
     }
+    if (version !== searchVersion) return;
 
-    if (typeof window.refreshWalinePageviewCounts === 'function') {
-      window.refreshWalinePageviewCounts(results);
-    }
+    const matchesScope = item => scope === 'all' || (scope === 'other' ? !scopeSections.has(item.section) : item.section === scope);
+    found = data.filter(item => {
+      if (!matchesScope(item)) return false;
+      const haystack = [item.title, item.description, item.summary, item.content, item.author,
+        ...(item.aliases || []), ...(item.categories || []), ...(item.tags || [])]
+        .join(' ').normalize('NFKC').toLowerCase();
+      return words.every(word => haystack.includes(word));
+    });
+    shown = 0;
+    lastWords = words;
+    empty.hidden = found.length > 0;
+    meta.textContent = '找到 ' + found.length + ' 条结果。';
+    if (found.length) appendCards();
   };
-
-  const runSearch = async () => {
-    const keyword = input.value.trim();
-    const lower = keyword.toLowerCase();
-
-    const data = await loadIndex();
-
-    const scoped = data.filter((item) => currentScope === 'all' || item.section === currentScope);
-    const filtered = keyword
-      ? scoped.filter((item) => {
-          const haystack = [
-            item.title,
-            item.description,
-            item.summary,
-            item.content,
-            item.author,
-            ...(item.categories || []),
-            ...(item.tags || []),
-          ]
-            .join(' ')
-            .toLowerCase();
-          return haystack.includes(lower);
-        })
-      : scoped;
-
-    renderCards(filtered, keyword);
-
-    const next = new URLSearchParams();
-    if (keyword) next.set('q', keyword);
-    if (currentScope !== 'all') next.set('scope', currentScope);
-    const nextUrl = `${window.location.pathname}${next.toString() ? `?${next.toString()}` : ''}`;
-    window.history.replaceState({}, '', nextUrl);
-  };
+  more.addEventListener('click', appendCards);
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    runSearch().catch(showFailure);
+    runSearch();
   });
 
   scopeButtons.forEach((button) => {
     button.addEventListener('click', () => {
       currentScope = button.dataset.searchScope;
       setScopeUI();
-      runSearch().catch(showFailure);
+      runSearch();
     });
   });
 
   setScopeUI();
-  runSearch().catch(showFailure);
+  runSearch();
 })();
