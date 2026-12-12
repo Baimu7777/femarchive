@@ -8,7 +8,12 @@
     <div class="archive-card__head">
       <div class="archive-card__meta">
         <span class="archive-card__author">{{ $authorText }}</span>
-        <span>{{ $page.Date.Format "2006.01.02" }}</span>
+        <span>
+          {{ $page.Date.Format "2006.01.02" }}
+          {{ if and (eq $page.Section "posts") (isset $page.Params "lastmod") ($page.Lastmod.After $page.Date) }}
+            <strong title="更新于 {{ $page.Lastmod.Format "2006.01.02" }}">正文更新</strong>
+          {{ end }}
+        </span>
       </div>
     </div>
 
