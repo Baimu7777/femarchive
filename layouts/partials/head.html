@@ -25,7 +25,8 @@
 <link rel="alternate" type="application/rss+xml" title="{{ site.Title }}" href="{{ .RelPermalink }}">
 {{ end }}
 
-{{- $css := resources.Get "css/main.css" | fingerprint -}}
+{{- $styles := slice (resources.Get "css/main.css") (resources.Get "css/reading-layout.css") -}}
+{{- $css := $styles | resources.Concat "css/library.css" | fingerprint -}}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}">
 {{- if site.Params.comments.enable }}
 {{- /* Served from this site and kept at the version of static/vendor/waline.js. */}}

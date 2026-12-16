@@ -1,0 +1,19 @@
+<header class="reading-interior-header">
+  <div class="shell">
+    <div class="interior-masthead">
+      <a class="interior-wordmark" href="{{ "/" | relLangURL }}">女议文库<span lang="en">FEMINIST ARCHIVE</span></a>
+      <div class="reading-top-tools reading-interior-tools">
+        <a class="reading-home-link" href="{{ "/" | relLangURL }}" aria-label="女议，返回文库首页">女议</a>
+        {{ partial "search-link.html" . }}
+        {{ partial "notification-button.html" . }}
+      </div>
+    </div>
+    {{ if ne .Params.doc_path "/rules" }}
+    <nav class="interior-sections" aria-label="文库栏目">
+      {{ range slice (dict "name" "文章" "section" "posts") (dict "name" "词条" "section" "lexicon") (dict "name" "新闻" "section" "news") (dict "name" "人物" "section" "figures") }}
+        <a href="{{ printf "%s/" .section | relLangURL }}"{{ if eq $.Section .section }} aria-current="{{ if $.IsPage }}location{{ else }}page{{ end }}"{{ end }}>{{ .name }}</a>
+      {{ end }}
+    </nav>
+    {{ end }}
+  </div>
+</header>

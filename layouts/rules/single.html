@@ -53,48 +53,47 @@
       </div>
     {{ end }}
 
-    <div class="shell rules-shell article-layout">
+    <div class="shell document-shell">
       <article class="rules-document article-main">
+        {{ if eq $docPath "/rules" }}
+          <h1 class="join-page-title">入组必看</h1>
+          <nav class="join-quick-links" aria-label="加入我们快捷入口">
+            <a href="{{ site.Data.allsis.groupUrl }}">豆瓣小组 <span aria-hidden="true">↗</span></a>
+            <a href="{{ "allsis/" | relLangURL }}">旧组存档</a>
+            <a href="{{ "affairs/" | relLangURL }}">组内事务</a>
+            <a href="#七入组申请">入组申请</a>
+          </nav>
+        {{ else }}
         <div class="rules-document__bar" aria-label="页面信息">
           <span class="rules-document__kicker">{{ $docKicker }}</span>
           <span class="rules-document__path">{{ $docPath }}</span>
         </div>
 
+        {{ end }}
         <div class="article-content rules-content prose">
           {{ .Content }}
         </div>
       </article>
 
-      <div class="article-sidebar rules-sidebar">
-        <aside class="sidebar-stack">
-          {{ if $hasTOC }}
-            <section class="sidebar-card toc-card">
-              <h2 class="sidebar-card__title">页面目录</h2>
-              <div class="{{ $tocClass }}">
-                {{ $toc }}
-              </div>
-            </section>
-          {{ end }}
-
-          <section class="sidebar-card rules-meta-card">
-            <h2 class="sidebar-card__title">{{ $metaTitle }}</h2>
-            <div class="sidebar-meta">
-              <div class="sidebar-meta__row">
-                <span class="sidebar-meta__label">页面</span>
-                <div class="sidebar-meta__value">{{ .Title }}</div>
-              </div>
-              <div class="sidebar-meta__row">
-                <span class="sidebar-meta__label">路径</span>
-                <div class="sidebar-meta__value">{{ $docPath }}</div>
-              </div>
-              <div class="sidebar-meta__row">
-                <span class="sidebar-meta__label">收录日期</span>
-                <div class="sidebar-meta__value">{{ .Date.Format "2006-01-02" }}</div>
-              </div>
+      {{ if ne $docPath "/rules" }}
+        <aside class="sidebar-card rules-meta-card">
+          <h2 class="sidebar-card__title">{{ $metaTitle }}</h2>
+          <div class="sidebar-meta">
+            <div class="sidebar-meta__row">
+              <span class="sidebar-meta__label">页面</span>
+              <div class="sidebar-meta__value">{{ .Title }}</div>
             </div>
-          </section>
+            <div class="sidebar-meta__row">
+              <span class="sidebar-meta__label">路径</span>
+              <div class="sidebar-meta__value">{{ $docPath }}</div>
+            </div>
+            <div class="sidebar-meta__row">
+              <span class="sidebar-meta__label">收录日期</span>
+              <div class="sidebar-meta__value">{{ .Date.Format "2006-01-02" }}</div>
+            </div>
+          </div>
         </aside>
-      </div>
+      {{ end }}
     </div>
 
     <button type="button" class="back-to-top" aria-label="回到页面顶部" data-back-to-top hidden>

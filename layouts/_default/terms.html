@@ -7,7 +7,7 @@
       <section class="archive-panel">
         <div class="archive-heading">
           <span class="archive-heading__kicker">{{ $kicker }}</span>
-          <h1 class="archive-heading__title">{{ .Title }}</h1>
+          <h1 class="archive-heading__title">{{ .Title | default (cond (eq .Type "tags") "标签" "分类") }}</h1>
           <p class="archive-heading__desc">按{{ if eq $plural "categories" }}分类{{ else }}标签{{ end }}浏览文库内容。</p>
         </div>
 

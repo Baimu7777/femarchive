@@ -36,3 +36,38 @@ test('reads from one address are bounded per instance without touching storage',
   let limited=0;for(let i=0;i<70;i++)if((await f.service(req(cookie),'9.9.9.9')).status===429)limited++;
   assert.equal(limited,10);assert.equal(reads,60);
 });
+
+test('report editing requires the original browser and exact report path', async()=>{
+  const {createCommentBridge}=await import('../notifications/comments.mjs');
+  const f=fixture(),owner=await session(f.service),other=await session(f.service);
+  const path='/feedback/posts/261041/';
+  await f.service.bind(owner,{id:'report-1',path});
+  await f.service.bind(owner,{id:'comment-2',path:'/posts/261041/'});
+  let calls=0;
+  const bridge=createCommentBridge({...f,origin,waline:'https://waline.example/',reportEditToken:'test-upstream-token',fetch:async(url,options)=>{
+    calls++;
+    assert.equal(url,'https://waline.example/api/comment/report-1?lang=zh-CN');
+    assert.equal(options.method,'PUT');
+    assert.equal(options.headers.authorization,'Bearer test-upstream-token');
+    assert.deepEqual(JSON.parse(options.body),{comment:'修正后的说明',turnstile:'challenge'});
+    return Response.json({errno:0,data:{objectId:'report-1'}});
+  }});
+  const change=(cookie,id,url,source=origin)=>bridge(new Request(origin+'/api/community?operation=report-edit',{
+    method:'PATCH',headers:{cookie,origin:source,'content-type':'application/json'},
+    body:JSON.stringify({id,url,comment:'修正后的说明',turnstile:'challenge',nick:'忽略昵称'}),
+  }));
+  assert.equal((await change(other,'report-1',path)).status,403);
+  assert.equal((await change(owner,'report-1','/feedback/')).status,403);
+  assert.equal((await change(owner,'comment-2','/posts/261041/')).status,400);
+  assert.equal((await change(owner,'report-1',path,'https://other.example')).status,403);
+  assert.equal(calls,0);
+  const ownership=await bridge(new Request(origin+'/api/community?operation=report-ownership',{
+    method:'POST',headers:{cookie:owner,origin,'content-type':'application/json'},
+    body:JSON.stringify([{id:'report-1',path},{id:'unknown',path}]),
+  }));
+  assert.deepEqual((await ownership.json()).data,[true,false]);
+  const edited=await change(owner,'report-1',path);
+  assert.equal(edited.status,200);
+  assert.equal(calls,1);
+  assert.deepEqual(await edited.json(),{errno:0});
+});

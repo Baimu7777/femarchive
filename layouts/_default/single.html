@@ -8,6 +8,7 @@
   {{ if isset .Params "toc_numbered" }}
     {{ $tocNumbered = .Params.toc_numbered }}
   {{ end }}
+  {{ $singleColumn := or $hasTOC (eq .Params.doc_path "/affairs") }}
   {{ $tocClass := cond $tocNumbered "toc-nav" "toc-nav toc-nav--plain" }}
 
   <main class="article-page">
@@ -53,7 +54,7 @@
       </div>
     {{ end }}
 
-    <div class="shell article-layout">
+    <div class="shell {{ if $singleColumn }}document-shell{{ else }}article-layout{{ end }}">
       <div class="article-column">
         <article class="article-main">
           <header class="article-hero">
@@ -61,7 +62,7 @@
               {{/* 从文章里点词条过来时，看完可以一键回到原文。 */}}
               <p class="lexicon-return" data-lexicon-return hidden><button type="button">← 返回原文</button></p>
             {{ end }}
-            <h1 class="article-hero__title">{{ .Title }}{{ if eq .Section "lexicon" }}{{ partial "publication-term-marks.html" . }}{{ end }}</h1>
+            <h1 class="article-hero__title">{{ if in (slice "posts" "news" "figures") .Section }}{{ partial "publication-title.html" .Title }}{{ else }}{{ .Title }}{{ end }}{{ if eq .Section "lexicon" }}{{ partial "publication-term-marks.html" . }}{{ end }}</h1>
 
             {{ if eq .Section "lexicon" }}
               {{ with .Params.aliases }}
@@ -80,6 +81,12 @@
           </div>
         </article>
 
+        {{ if $singleColumn }}
+          <div class="document-meta">
+            {{ partial "sidebar-meta.html" . }}
+          </div>
+        {{ end }}
+
         {{ if in (slice "posts" "lexicon" "news") .Section }}{{ partial "feedback-article.html" . }}{{ end }}
         {{ partial "publication-term-articles.html" . }}
 
@@ -88,9 +95,11 @@
         {{ partial "waline.html" . }}
       </div>
 
-      <div class="article-sidebar">
-        {{ partial "sidebar-meta.html" . }}
-      </div>
+      {{ if not $singleColumn }}
+        <div class="article-sidebar">
+          {{ partial "sidebar-meta.html" . }}
+        </div>
+      {{ end }}
     </div>
 
     {{ if and site.Params.comments.enable (ne .Params.comments false) }}

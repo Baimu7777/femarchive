@@ -21,6 +21,12 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
  function identity(cookie){const token=(cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('archive_notice='))?.slice(15);if(!token)return null;const [id,signature]=token.split('.');return /^[a-f0-9-]{36}$/.test(id||'')&&equal(mac(secret,id),signature)?digest(id):null;}
  async function mutate(key,fn){for(let i=0;i<8;i++){const record=await store.read(key);const next=fn(structuredClone(record?.value??null));if(next===null)return record?.value;if(await store.write(key,next,record?.etag??null))return next;}throw Error('conflict');}
  async function bind(cookie,{id,path}){if(!configured)throw Error('disabled');const owner=identity(cookie);if(!owner||!safeId(String(id))||!validPath(path))throw Error('invalid binding');const key='bindings/'+digest(String(id));await mutate(key,old=>{if(old&&(old.owner!==owner||old.path!==path))throw Error('binding conflict');return old||{owner,path};});}
+ async function owns(cookie,{id,path}){
+  const owner=configured&&identity(cookie);
+  if(!owner||!safeId(id)||!validPath(path))return false;
+  const record=await store.read('bindings/'+digest(id));
+  return record?.value.owner===owner&&record.value.path===path;
+ }
  async function deliver(payload){
   if(!safeId(payload.id)||!safeId(String(payload.commentId))||!safeId(String(payload.parentId))||!validPath(payload.path))return json({error:'事件格式无效。'},400);
   const parent=await store.read('bindings/'+digest(String(payload.parentId)));
@@ -70,5 +76,5 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
    await mutate('inboxes/'+owner,box=>{if(!box)return null;for(const item of box.items)if(data.id?item.id===value:item.id<=value)item.read=true;return box;});return json({ok:true});
   }catch(error){return json({error:error instanceof SyntaxError?'格式无效。':'通知暂时无法更新。'},error instanceof SyntaxError?400:503);}
  }
- handler.bind=bind;handler.identity=identity;handler.event=deliver;return handler;
+ handler.bind=bind;handler.owns=owns;handler.identity=identity;handler.event=deliver;return handler;
 }

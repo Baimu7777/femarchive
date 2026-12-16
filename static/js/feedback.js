@@ -1,3 +1,4 @@
+import {sessionWanted} from './notification-state.js';
 import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
@@ -24,29 +25,35 @@ async function request(server, query, options = {}) {
   if (!response.ok || data.errno) throw new Error(data.errmsg || `请求失败（${response.status}）`);
   return data.data;
 }
-function mountEditor(root, { onSubmitted } = {}) {
+function mountEditor(root, { onSubmitted, edit } = {}) {
   const form=root.querySelector('form'), detail=form.elements.detail, status=root.querySelector('[data-report-status]'), button=form.querySelector('button[type=submit]');
   let token='', widget, initialized=false, sending=false, disposed=false;
   const replyId=root.dataset.replyId;
   const page=()=>root.dataset.page;
   const quoteBox=root.querySelector('[data-report-quote]');
-  let quote=null;
+  let quote=edit?.quote || null;
   const setQuote=value=>{
     quote=value;
     quoteBox.hidden=!value;
     quoteBox.querySelector('q').textContent=value?.text || '';
   };
   quoteBox.querySelector('button').addEventListener('click',()=>{setQuote(null);save();});
-  const key=()=>`archive-report-draft:${replyId ? JSON.stringify([page(), replyId]) : page() || 'website'}`;
+  if(edit){
+    form.elements.nick.closest('label').hidden=true;
+    button.textContent='保存修改';
+    quoteBox.querySelector('button').hidden=true;
+    setQuote(quote);
+  }
+  const key=()=>`archive-report-draft:${edit ? JSON.stringify(['edit',page(),edit.id]) : replyId ? JSON.stringify([page(), replyId]) : page() || 'website'}`;
   const save=()=>{try{sessionStorage.setItem(key(),packReport(detail.value,quote));}catch{}};
   const load=()=>{
-    detail.value='';
+    detail.value=edit?.text??'';
     try{
       const saved=sessionStorage.getItem(key());
       if(saved===null)return;
       const draft=unpackReport(saved);
       detail.value=draft.text;
-      setQuote(draft.quote);
+      if(!edit)setQuote(draft.quote);
     }catch{}
   };
   load(); detail.addEventListener('input',save);
@@ -72,15 +79,19 @@ function mountEditor(root, { onSubmitted } = {}) {
     sending=true;button.disabled=true;status.textContent='正在提交…';
     try{
       const comment=packReport(text,submittedQuote);
-      const id=prepareAnonymousIdentity(localStorage,root.dataset.server,()=>crypto.randomUUID());
-      await request(root.dataset.server,'?lang=zh-CN',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nick:form.elements.nick.value.trim()||`匿名·${id||crypto.randomUUID().slice(0,12)}`,comment,url:reportPath(submittedPage),ua:navigator.userAgent,turnstile:token,...(replyId?{pid:replyId,rid:root.dataset.rootId||replyId}:{})})});
+      if(edit){
+        await updateReport({url:reportPath(submittedPage), id:edit.id, comment, turnstile:token});
+      }else{
+        const id=prepareAnonymousIdentity(localStorage,root.dataset.server,()=>crypto.randomUUID());
+        await request(root.dataset.server,'?lang=zh-CN',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nick:form.elements.nick.value.trim()||`匿名·${id||crypto.randomUUID().slice(0,12)}`,comment,url:reportPath(submittedPage),ua:navigator.userAgent,turnstile:token,...(replyId?{pid:replyId,rid:root.dataset.rootId||replyId}:{})})});
+      }
       if(detail.value===snapshot && quote===submittedQuote && page()===submittedPage){
         detail.value='';
-        setQuote(null);
+        if(!edit)setQuote(null);
         try{sessionStorage.removeItem(key());}catch{}
       }
       try{localStorage.removeItem(cacheKey(root.dataset.server));}catch{}
-      status.textContent='申报已提交；如开启审核，将在审核后公开显示。';
+      status.textContent=edit?'修改已保存。':'申报已提交；如开启审核，将在审核后公开显示。';
       if(onSubmitted)onSubmitted();
       document.dispatchEvent(new Event('feedback-submitted'));
     }catch(error){status.textContent=`提交未确认：${error.name==='TimeoutError'?'网络超时':error.message}。文字已保留，请先查看主页是否收到，再决定是否重试。`;}
@@ -95,6 +106,18 @@ function mountEditor(root, { onSubmitted } = {}) {
     },
   };
 }
+async function reportOperation(operation, method, data) {
+  const response=await fetch('/api/community?operation='+operation,{
+    method, credentials:'same-origin',
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(data),
+    signal:AbortSignal.timeout(20000),
+  });
+  const result=await response.json();
+  if(!response.ok || result.errno)throw new Error(result.errmsg || '申报操作暂时不可用。');
+  return result.data;
+}
+const updateReport=data=>reportOperation('report-edit','PATCH',data);
+
 async function mountHome(root){
   const catalog=JSON.parse(root.querySelector('[data-report-catalog]').textContent), list=root.querySelector('[data-report-list]'), status=root.querySelector('[data-report-list-status]'), more=root.querySelector('[data-report-more]');
   let sources=[], records=[], loading=false, pendingRefresh=false, sequence=0, expanded=false;
@@ -116,7 +139,7 @@ async function mountHome(root){
       (button.isConnected?button:replacement)?.focus({preventScroll:true});
     }
   };
-  function openReply(item,button,source,node){
+  function openReply(item,button,source,node,edit=null){
     if(activeReply?.controller.isSending())return;
     if(activeReply?.button===button){closeReply(true);return;}
     // Keep this card attached while switching between reply boxes.
@@ -128,21 +151,21 @@ async function mountHome(root){
     host.className='report-item__editor';
     const editor=editorTemplate.cloneNode(true);
     editor.dataset.page=source.path;
-    editor.dataset.replyId=node.id;
+    if(!edit)editor.dataset.replyId=node.id;
     editor.dataset.rootId=String(node.rootId||node.id);
     const cancel=document.createElement('button');
     cancel.type='button';
     cancel.className='report-item__reply-action';
-    cancel.textContent='取消回应';
+    cancel.textContent=edit?'取消编辑':'取消回应';
     cancel.addEventListener('click',()=>{if(!activeReply?.controller.isSending())closeReply(true);});
     const targetLabel=document.createElement('p');
     targetLabel.className='report-item__editor-target';
-    targetLabel.textContent='回复 '+item.querySelector('.report-item__reply-context > span').textContent;
+    targetLabel.textContent=edit?'编辑申报':'回复 '+item.querySelector('.report-item__reply-context > span').textContent;
     host.append(targetLabel,editor,cancel);
     item.querySelector(':scope > .report-item__meta').after(host);
-    const controller=mountEditor(editor,{onSubmitted:()=>{
+    const controller=mountEditor(editor,{edit,onSubmitted:()=>{
       closeReply(true);
-      status.textContent='回应已提交；如开启审核，将在审核后公开显示。';
+      status.textContent=edit?'修改已保存。':'回应已提交；如开启审核，将在审核后公开显示。';
     }});
     activeReply={host,button,controller};
     button.setAttribute('aria-expanded','true');
@@ -157,6 +180,8 @@ async function mountHome(root){
     expand.hidden=list.children.length<=3&&!pending;
     expand.textContent=expanded?'收起申报':'展开全部申报';expand.setAttribute('aria-expanded',String(expanded));
     more.hidden=!expanded||!pending;
+    editCandidates.forEach(({button})=>{button.hidden=ownership.get(button.dataset.reportReply)!==true;});
+    showOwnedEdits();
     requestAnimationFrame(()=>{for(const item of list.querySelectorAll('.report-item')){if(item.closest('[hidden]'))continue;const text=item.querySelector('.report-item__text'),toggle=item.querySelector('.report-item__expand');if(toggle.getAttribute('aria-expanded')!=='true')toggle.hidden=text.scrollHeight<=text.clientHeight+1;}});
   }
   expand.addEventListener('click',()=>{expanded=!expanded;updateVisibility();});
@@ -228,14 +253,64 @@ async function mountHome(root){
       reply.setAttribute('aria-expanded','false');
       reply.addEventListener('click',()=>openReply(item,reply,source,node));
       footer.append(reply);
+      if(!isReply && document.body.dataset.notificationBridge==='true'){
+        const editButton=document.createElement('button');
+        editButton.type='button';
+        editButton.className='report-item__reply-action';
+        editButton.textContent='编辑';
+        editButton.hidden=true;
+        editButton.dataset.reportReply=reply.dataset.reportReply;
+        editButton.setAttribute('aria-expanded','false');
+        editButton.addEventListener('click',()=>openReply(item,editButton,source,node,{text:body,quote,id:node.id}));
+        footer.append(editButton);
+        editCandidates.push({button:editButton,id:node.id,path:reportPath(source.path)});
+      }
+    }
+    if (!isReply && document.documentElement.classList.contains('reading-edition')) {
+      item.classList.add('report-item--compact');
+      const details = document.createElement('button');
+      details.type = 'button';
+      details.className = 'report-item__details';
+      details.textContent = '查看详情';
+      details.setAttribute('aria-expanded', 'false');
+      details.addEventListener('click', () => {
+        const compact = item.classList.toggle('report-item--compact');
+        details.textContent = compact ? '查看详情' : '收起详情';
+        details.setAttribute('aria-expanded', String(!compact));
+        requestAnimationFrame(() => {
+          toggle.hidden = text.scrollHeight <= text.clientHeight + 1;
+        });
+      });
+      item.append(details);
     }
     target.append(item);
     requestAnimationFrame(()=>{toggle.hidden=text.scrollHeight<=text.clientHeight+1;});
     if(node.replies.length){const replies=document.createElement('section');replies.className='report-replies';replies.setAttribute('aria-label','申报回应');item.append(replies);for(const child of node.replies)renderItem(child,source,replies,true,floors);}
   }
+  let editCandidates=[];
+  const ownership=new Map();
+  let checkingOwnership=false;
+  async function showOwnedEdits(){
+    if(checkingOwnership || !sessionWanted(storage))return;
+    const pending=editCandidates.filter(entry=>!entry.button.parentElement.closest('[hidden]')&&!ownership.has(entry.button.dataset.reportReply));
+    if(!pending.length)return;
+    checkingOwnership=true;
+    try{
+      for(let offset=0;offset<pending.length;offset+=24){
+        const batch=pending.slice(offset,offset+24);
+        const owned=await reportOperation('report-ownership','POST',batch.map(({id,path})=>({id,path})));
+        batch.forEach(({button},index)=>ownership.set(button.dataset.reportReply,owned[index]===true));
+      }
+    }catch{ /* The report list remains readable without an editing session. */ }
+    finally{
+      checkingOwnership=false;
+      editCandidates.forEach(({button})=>{button.hidden=ownership.get(button.dataset.reportReply)!==true;});
+    }
+  }
   function draw(){
     if(activeReply){redrawPending=true;return;}
     redrawPending=false;
+    editCandidates=[];
     list.replaceChildren();
     groupReports(records).forEach(node=>renderItem(node,lookup.get(node.path)));
     updateVisibility();

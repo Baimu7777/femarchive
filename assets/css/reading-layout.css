@@ -1,0 +1,836 @@
+/* 新版刊面。统一在这里维护纸色、墨色、字族和版面尺寸。 */
+:is(.reading-edition, .reading-interior) {
+  --gazette-paper: #faf6ee;
+  --gazette-ink: #29231f;
+  --gazette-muted: #625951;
+  --gazette-rule: #d7ccbf;
+  --gazette-tint: #f1e8dc;
+  --gazette-action: #863c36;
+  --gazette-seal: var(--gazette-action);
+  --publication-display-font: "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", SimSun, "STSong", serif;
+  --publication-body-font: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC", sans-serif;
+  --publication-gutter: clamp(14px, 3.2vw, 48px);
+  --publication-width: 1220px;
+  scroll-padding-top: 12px;
+}
+
+:is(.reading-edition .body-home, .reading-interior body) {
+  --gazette-paper: inherit;
+  --gazette-ink: inherit;
+  --gazette-muted: inherit;
+  --gazette-rule: inherit;
+  --gazette-tint: inherit;
+  --gazette-action: inherit;
+  --gazette-seal: inherit;
+  --bg-page: var(--gazette-paper);
+  --bg-card: var(--gazette-paper);
+  --bg-panel: var(--gazette-tint);
+  --bg-strip: var(--gazette-tint);
+  --text-main: var(--gazette-ink);
+  --text-soft: var(--gazette-muted);
+  --line-soft: var(--gazette-rule);
+  --line-mid: var(--gazette-rule);
+  --press-rule: var(--gazette-rule);
+  --press-green: var(--gazette-ink);
+  --accent: var(--gazette-action);
+  --accent-deep: var(--gazette-action);
+  --accent-dark: var(--gazette-action);
+  --headline: var(--publication-display-font);
+  background: var(--gazette-paper);
+  color: var(--gazette-ink);
+  font-family: var(--publication-body-font);
+}
+
+:is(.reading-edition, .reading-interior) :is(.shell, .container) {
+  width: min(var(--publication-width), calc(100% - 2 * var(--publication-gutter)));
+}
+
+:is(.reading-edition, .reading-interior) :is(a, button, input, textarea, summary):focus-visible {
+  outline: 2px solid var(--gazette-action);
+  outline-offset: 2px;
+}
+
+/* 顶栏承载工具，刊名和栏目保留各自的阅读层级。 */
+:is(.reading-edition, .reading-interior) .reading-top-tools {
+  position: static;
+  min-height: 44px;
+  padding-inline: 0;
+  gap: 4px;
+  border: 0;
+  background: var(--gazette-paper);
+  color: var(--gazette-ink);
+}
+
+:is(.reading-edition, .reading-interior) .reading-top-tools .reading-home-link { display: none; }
+.reading-edition .reading-top-tools {
+  grid-area: tools;
+  justify-self: start;
+  align-self: center;
+}
+.reading-interior .interior-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.reading-interior .interior-wordmark { grid-column: 2; }
+.reading-interior .reading-top-tools { justify-self: end; }
+
+.reading-edition .publication-navigation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  border-bottom: 1px solid var(--gazette-rule);
+}
+.reading-edition .publication-navigation .home-preview-tabs {
+  grid-column: 2;
+  display: flex;
+  gap: clamp(10px, 4vw, 48px);
+}
+.reading-edition .publication-navigation .section-heading__more {
+  justify-self: end;
+  white-space: nowrap;
+  font-size: .8rem;
+}
+.reading-edition .reading-window .reading-pages {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  border: 0;
+}
+.reading-edition .reading-window .reading-pages button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  font-size: .85rem;
+  font-weight: 500;
+}
+.reading-edition .reading-window .reading-page-caption { display: none; }
+.reading-edition .reading-window .reading-pages button[aria-current="true"] {
+  color: var(--gazette-action);
+  text-decoration: underline;
+  text-underline-offset: .3em;
+}
+
+:is(.reading-edition, .reading-interior) .reading-top-tools :is(button, .library-search-link) {
+  border-radius: 0;
+  color: var(--gazette-ink);
+}
+
+:is(.reading-edition, .reading-interior) .reading-top-tools :is(button:hover, .library-search-link:hover, .library-search-link.is-active) {
+  background: var(--gazette-tint);
+  color: var(--gazette-action);
+}
+
+.reading-edition .body-home .home-content > .site-header {
+  padding-block: 0 6px;
+}
+
+.reading-edition .body-home .home-content > .site-header .site-header__inner {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title title" "stance stance" "links links";
+  grid-template-rows: auto auto auto;
+  gap: 2px 8px;
+  padding: clamp(14px, 2vw, 24px) 0 5px;
+  border: 0;
+  border-bottom: 1px solid var(--gazette-rule);
+  border-radius: 0;
+  background: transparent;
+}
+
+.reading-edition .body-home .site-brand__title {
+  display: grid;
+  justify-items: center;
+  justify-self: center;
+  max-width: 100%;
+  text-align: center;
+}
+
+.reading-edition .site-brand__title .archive-wordmark,
+.reading-interior .interior-wordmark {
+  font: 700 clamp(2rem, 4vw, 3.45rem)/1.08 var(--headline);
+  letter-spacing: .07em;
+  color: var(--gazette-ink);
+}
+
+.reading-edition .site-brand__title::after,
+.reading-interior .interior-wordmark span {
+  margin-top: 5px;
+  font: 600 .75rem/1.25 var(--publication-display-font);
+  letter-spacing: .19em;
+}
+
+.reading-edition .site-brand__title .archive-wordmark {
+  justify-content: center;
+  padding-inline-start: .07em;
+}
+
+.reading-edition .site-brand__title::after { padding-inline-start: .19em; }
+
+.reading-edition .body-home .site-brand__stance {
+  justify-self: center;
+  color: var(--gazette-muted);
+  font-size: .8rem;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.reading-edition .body-home .site-header .reading-group-links {
+  justify-self: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  padding: 0;
+  border: 0;
+}
+
+.reading-edition .reading-group-links a {
+  min-height: 36px;
+  padding: 2px 10px;
+  color: var(--gazette-action);
+  font-size: .85rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.reading-edition .reading-group-links a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.reading-edition .reading-group-links a + a::before { content: none; }
+
+.reading-edition .body-home .site-header .reading-masthead-submit {
+  position: static;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 12px;
+  margin-inline-start: 5px;
+  text-decoration: none;
+  border: 1px solid var(--gazette-action);
+  border-radius: 0;
+  background: var(--gazette-seal);
+  box-shadow: none;
+  color: #fff;
+}
+
+.reading-edition .body-home .site-header .reading-masthead-submit:hover {
+  filter: brightness(.88);
+}
+
+.reading-edition .reading-masthead-submit .allsis-entry__title {
+  font-family: var(--publication-body-font);
+  font-weight: 750;
+}
+
+.reading-interior .reading-interior-header { padding: 0 0 12px; }
+
+.reading-interior .interior-masthead {
+  justify-content: center;
+  padding: 10px 0 8px;
+  border-bottom: 1px solid var(--gazette-rule);
+  text-align: center;
+}
+
+.reading-interior .interior-wordmark { font-size: clamp(1.75rem, 3vw, 2.6rem); }
+
+.reading-interior .interior-sections {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(16px, 6vw, 84px);
+  border: 0;
+  border-bottom: 1px solid var(--gazette-rule);
+  background: transparent;
+}
+
+.reading-interior .interior-sections a {
+  min-height: 38px;
+  padding-inline: 4px;
+  color: var(--gazette-muted);
+  font-size: .92rem;
+  font-weight: 600;
+}
+
+/* 编辑推荐、栏目与列表。 */
+.reading-edition .reading-window {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 12px clamp(18px, 2.4vw, 32px);
+}
+
+.reading-edition .reading-window .reading-feature {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.reading-edition .reading-window .section-card--latest { border-top: 0; }
+
+.reading-edition :is(.home-preview-tabs, .reading-feature-modes) button {
+  border-bottom-width: 1px;
+  background: transparent;
+  color: var(--gazette-muted);
+  font: 500 .93rem/1.3 var(--publication-body-font);
+}
+
+:is(.reading-edition, .reading-interior) :is(
+  .interior-sections a[aria-current],
+  .home-preview-tabs button[aria-selected="true"],
+  .reading-feature-modes button[aria-pressed="true"]
+) {
+  border-bottom-color: transparent;
+  background: transparent;
+  color: var(--gazette-action);
+  box-shadow: inset 0 -1px var(--gazette-action);
+}
+
+:is(.reading-edition, .reading-interior) :is(.interior-sections a, .home-preview-tabs button, .reading-feature-modes button):hover {
+  color: var(--gazette-action);
+}
+
+.reading-edition .reading-window .section-heading { padding-block: 0 6px; }
+.reading-edition .reading-window .section-heading__more { flex-shrink: 0; font-size: .82rem; }
+
+.reading-edition .reading-feature .reading-story h2 {
+  margin: 9px 0 7px;
+  color: var(--gazette-ink);
+  font: 700 clamp(1.6rem, 3.3vw, 2.75rem)/1.2 var(--headline);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.reading-edition .reading-feature .reading-story p {
+  font-size: clamp(.93rem, 1.35vw, 1.02rem);
+  line-height: 1.65;
+}
+
+.reading-edition .reading-feature .reading-story strong {
+  padding-block: 9px 4px;
+  font-size: .85rem;
+}
+
+.reading-edition .reading-feature .reading-pages button {
+  font-family: var(--publication-body-font);
+  text-shadow: none;
+  text-underline-offset: .23em;
+}
+
+.reading-edition .reading-window :is(
+  #homeLatestGrid .archive-card__title,
+  .home-lexicon-card__title,
+  .woman-card__name,
+  .reading-briefs > a > span
+) {
+  font: 600 clamp(1.04rem, 1.63vw, 1.24rem)/1.4 var(--headline);
+  overflow-wrap: anywhere;
+}
+
+.reading-edition .reading-window #homeLatestGrid .archive-card__inner {
+  min-height: 45px;
+  padding-block: 8px;
+  column-gap: 10px;
+}
+
+.reading-edition .reading-window .archive-card__foot-right { row-gap: 4px; }
+.reading-edition .reading-window .reading-briefs time { color: var(--gazette-muted); }
+
+.reading-interior .site-main :is(h1, h2, h3, h4, h5, h6),
+.reading-interior :is(.lexicon-dialog__heading h2, .md-green-title, .heading-subtitle),
+.reading-edition :is(#feedback > h2, .section-heading__title),
+:is(.reading-edition, .reading-interior) .archive-notice-dialog h2 {
+  font-family: var(--headline);
+}
+
+.reading-interior :is(.site-main h1, .article-hero__title, .archive-heading__title) {
+  color: var(--gazette-ink);
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+
+.reading-interior :is(.article-content, .rules-content, .lexicon-dialog__content) {
+  color: var(--gazette-ink);
+  font-family: var(--publication-body-font);
+  overflow-wrap: anywhere;
+}
+
+.reading-interior #postsGrid { column-gap: clamp(18px, 3vw, 36px); row-gap: 0; }
+.reading-interior #postsGrid .archive-card__inner { height: auto; min-height: 0; padding: 14px 0 16px; }
+.reading-interior #postsGrid .archive-card__title {
+  color: var(--gazette-ink);
+  font: 600 clamp(1.15rem, 1.9vw, 1.5rem)/1.35 var(--headline);
+  overflow-wrap: anywhere;
+}
+
+.reading-interior #postsGrid .archive-card__summary { color: var(--gazette-muted); line-height: 1.65; }
+.reading-interior #postsGrid a:hover .archive-card__title { color: var(--gazette-action); }
+
+.reading-edition #feedback [data-report-list] > .report-item,
+.reading-interior :is(.archive-panel, .article-main, .article-info-card, .comment-panel, .lexicon-directory, .news-row__content, .term-card) {
+  border: 0;
+  border-top: 1px solid var(--gazette-rule);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.reading-edition #feedback [data-report-list] > .report-item { padding-inline: 0; }
+.reading-edition #feedback .report-replies { border-radius: 0; background: var(--gazette-tint); }
+.reading-interior :is(.sidebar-meta__source-item a, .sidebar-meta__value--rich a) { color: var(--gazette-action); }
+
+.reading-interior :is(.article-hero__desc, .article-hero__meta, .linkcard__desc, .heading-subtitle, .chip--category, .chip--tag) {
+  color: var(--gazette-muted);
+}
+
+.reading-interior .article-hero__desc { font-family: var(--publication-body-font); }
+.reading-interior .article-content .heading-subtitle { margin-inline-start: 0 !important; }
+
+.reading-interior :is(.article-content, .rules-content, .lexicon-dialog__content) :is(h1, h2, h3, h4, h5, h6) {
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gazette-ink);
+  font-family: var(--headline);
+}
+
+.reading-interior .rules-content > h1:first-child { padding-bottom: 9px; border-bottom: 1px solid var(--gazette-rule); }
+
+.reading-interior :is(.text-highlight, .article-content .text-highlight--block) {
+  border-radius: 0;
+  background: var(--gazette-tint);
+}
+
+.reading-interior .article-content .md-green-title { color: var(--gazette-ink); }
+
+.reading-interior .archive-page--news .news-list { gap: 0; }
+.reading-interior .archive-page--news .news-row {
+  gap: 8px;
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid var(--gazette-rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.reading-interior :is(.mycard, .linkcard, .mobile-toc__panel) {
+  border-color: var(--gazette-rule);
+  border-radius: 0;
+  background: var(--gazette-paper);
+  box-shadow: none;
+}
+
+.reading-interior :is(.lexicon-mark--positive, .lexicon-mark--negative) { background: var(--gazette-tint); }
+.reading-interior :is(.lexicon-event, .lexicon-talk) { color: var(--gazette-muted); }
+
+.reading-interior .article-content .code-block__copy {
+  border-radius: 0;
+  background: var(--gazette-ink);
+  color: var(--gazette-paper);
+}
+
+.reading-interior .article-content .code-block__copy:is(:hover, .is-copied) { background: var(--gazette-action); }
+
+/* 文章列表的三种更新提示共用砖红标记。 */
+.archive-card :is(.post-new-label, .comment-unread-badge, [data-update-path]):not([hidden]) {
+  display: inline-block;
+  padding: .14em .45em;
+  border-radius: 2px;
+  background: var(--gazette-seal, #863c36);
+  color: #fff;
+  font: 650 .75rem/1.35 var(--publication-body-font, system-ui);
+  vertical-align: .1em;
+  white-space: nowrap;
+}
+
+.archive-card :is(.post-new-label, [data-update-path]) { margin-inline-start: .4em; }
+
+/* 辅助文字用常规字重，保留刊名和文章标题的层次。 */
+.reading-edition :is(.site-brand__stance, .reading-group-links a, .home-preview-page-summary, .reading-story p, .reading-story strong, .section-heading__more),
+.reading-interior :is(.interior-sections a, .article-hero__desc, .archive-card__summary, .news-row__summary, .report-selection-hint) {
+  font-weight: 400;
+}
+
+/* 分页与表单共用低对比度边界和一个强调色。 */
+.reading-edition .reading-window .home-preview-pagination,
+.reading-interior :is(.pagination, .pagination ul, .lexicon-pager__pages, .search-result-pages) {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 0;
+}
+
+.reading-edition .reading-window .home-preview-pagination { margin: 0; padding: 0; }
+.reading-edition .home-preview-page-summary { margin: 5px 0 8px; }
+
+.reading-edition .home-preview-pagination button,
+.reading-interior :is(.pagination .page-item > .page-link, .lexicon-pager button, .search-result-pages button) {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gazette-muted);
+  font-family: var(--publication-body-font);
+}
+
+.reading-edition .home-preview-pagination button[aria-current="page"],
+.reading-interior :is(.pagination .page-item.active > .page-link, .lexicon-pager button[aria-pressed="true"], .search-result-pages button[aria-current="page"]) {
+  background: transparent;
+  color: var(--gazette-action);
+  box-shadow: inset 0 -1px var(--gazette-action);
+}
+
+.reading-interior .local-filter.search-box {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.reading-interior :is(.search-box .search-box__field, .search-page-form, .lexicon-dialog, .lexicon-dialog__bar, .lexicon-dialog__body),
+:is(.reading-edition, .reading-interior) .archive-notice-dialog {
+  background: var(--gazette-paper);
+  border-color: var(--gazette-rule);
+  border-radius: 0;
+  color: var(--gazette-ink);
+}
+
+.reading-interior :is(.search-box__input, .search-page-form input)::placeholder { color: var(--gazette-muted); }
+
+:is(.reading-edition, .reading-interior) .report-form :is(input, textarea) {
+  border: 1px solid var(--gazette-rule);
+  border-radius: 0;
+  background: var(--gazette-paper);
+  color: var(--gazette-ink);
+}
+
+:is(.reading-edition, .reading-interior) :is(
+  .report-form button, .report-list__expand, [data-report-more],
+  .archive-notice-dialog button, .search-more, .comment-panel__login,
+  .scope-pill, .join-quick-links a, .posts-category-entry,
+  .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .back-to-top,
+  .mobile-toc__toggle, .mobile-toc__close, .lexicon-index-toggle
+) {
+  border: 1px solid var(--gazette-rule);
+  border-radius: 0;
+  background: var(--gazette-paper);
+  box-shadow: none;
+  color: var(--gazette-ink);
+}
+
+:is(.reading-edition, .reading-interior) :is(
+  .report-form button, .report-list__expand, [data-report-more], .archive-notice-dialog button,
+  .search-more, .comment-panel__login, .scope-pill, .join-quick-links a, .posts-category-entry,
+  .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .back-to-top,
+  .mobile-toc__toggle, .mobile-toc__close, .lexicon-index-toggle
+):hover,
+:is(.reading-edition, .reading-interior) :is(
+  .archive-notice-tabs [aria-selected="true"],
+  .search-scopes .scope-pill[aria-pressed="true"],
+  .lexicon-letters button[aria-pressed="true"], .lexicon-polarity button[aria-pressed="true"]
+) {
+  border-color: var(--gazette-action);
+  background: var(--gazette-tint);
+  color: var(--gazette-action);
+}
+
+:is(.reading-edition, .reading-interior) :is(.archive-notice-source, .archive-notice-dialog :is(time, .archive-notice-help)) { color: var(--gazette-muted); }
+:is(.reading-edition, .reading-interior) .archive-notice-dialog li { border-color: var(--gazette-rule); }
+:is(.reading-edition, .reading-interior) .archive-notice-dialog li.is-unread { border-inline-start-color: var(--gazette-action); }
+:is(.reading-edition, .reading-interior) .archive-notice-badge { background: var(--gazette-action); }
+
+.reading-interior :is(#waline, [data-lexicon-waline]) {
+  --waline-theme-color: var(--gazette-action);
+  --waline-active-color: var(--gazette-action);
+  --waline-bg-color: var(--gazette-paper);
+  --waline-border-color: var(--gazette-rule);
+}
+
+@media (min-width: 681px) {
+  .reading-edition .reading-window .reading-feature {
+    padding-inline-end: clamp(14px, 2vw, 28px);
+    border-inline-end: 1px solid var(--gazette-rule);
+  }
+
+  .reading-edition .reading-feature .reading-pages button {
+    min-height: 34px;
+    padding-inline: 0 6px;
+    background: transparent;
+  }
+}
+
+@media (max-width: 680px) {
+  .reading-interior .interior-masthead {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 0;
+  }
+  .reading-interior .interior-wordmark { grid-column: 1; grid-row: 2; }
+  .reading-edition .body-home .home-content > .site-header .site-header__inner .site-brand__title { grid-area: title; }
+  .reading-edition .publication-navigation { grid-template-columns: minmax(0, 1fr) auto; }
+  .reading-edition .publication-navigation .home-preview-tabs { grid-column: 1; justify-content: center; }
+
+  .reading-edition .body-home .home-content > .site-header .site-header__inner {
+    gap: 3px 6px;
+    padding-bottom: 6px;
+  }
+
+  .reading-edition .body-home .site-brand__title,
+  .reading-edition .body-home .site-brand__stance { justify-self: center; text-align: center; }
+  .reading-edition .site-brand__title .archive-wordmark { font-size: clamp(1.7rem, 7.6vw, 2.45rem); }
+  .reading-edition .site-brand__title::after { font-size: .67rem; }
+  .reading-edition .body-home .site-header .reading-group-links { column-gap: 8px; }
+  .reading-edition .reading-top-tools :is(.library-search-link, .archive-notice-trigger) { width: 40px; }
+  .reading-edition .reading-window { grid-template-columns: minmax(0, 1fr); }
+
+  .reading-edition .reading-feature .reading-pages button { min-width: 30px; }
+  .reading-edition .reading-feature-modes { gap: 8px; }
+}
+
+@media (min-width: 1101px) {
+  .reading-interior .article-layout .article-sidebar > .sidebar-stack {
+    top: 12px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}
+
+/* 对齐新版首页的刊头和双栏。 */
+.reading-edition .reading-window .reading-feature,
+.reading-edition .reading-window .section-card--latest {
+  border-top: 1px solid var(--gazette-rule);
+}
+.reading-edition .reading-window .section-card--latest .section-heading {
+  display: none;
+}
+@media (min-width: 821px) {
+  .reading-edition .body-home .home-content > .site-header .site-header__inner {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "title title title" "stance stance stance" "links links links";
+  }
+  .reading-edition .reading-window .section-card--latest .section-heading {
+    display: flex;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0;
+    border-bottom: 1px solid var(--gazette-rule);
+  }
+  .reading-edition .reading-window .section-card--latest .section-heading__title {
+    margin: 0;
+    color: var(--gazette-ink);
+    font: 700 1rem/1.4 var(--headline);
+  }
+  .reading-edition .reading-window .reading-controls {
+    border-bottom: 1px solid var(--gazette-rule);
+  }
+}
+:is(.reading-edition, .reading-interior) .publication-title-continuation {
+  display: block;
+  font-size: .88em;
+}
+.reading-interior :is(.article-hero, .article-content) {
+  max-width: 45rem;
+  margin-inline: auto;
+}
+.reading-interior .article-content p {
+  margin-block: 0 1.12em;
+}
+.reading-edition #feedback.section-card {
+  border-top: 1px solid var(--gazette-rule);
+  margin-top: 0;
+  padding-block: 10px 0;
+}
+.reading-edition #feedback > h2 {
+  margin-block: 0 5px;
+  font-size: 1.08rem;
+}
+.reading-edition #feedback > p {
+  margin-block: 4px;
+  color: var(--gazette-muted);
+  font-size: .82rem;
+}
+
+/* 首页的出版导览，索引入口通向可分页和检索的栏目页。 */
+.publication-home,
+.publication-home-nav,
+.reading-edition .publication-classic-grid,
+.reading-edition .body-home .site-footer .footer-bar {
+  display: none;
+}
+
+.reading-edition .publication-home { display: grid; gap: clamp(24px, 3.6vw, 48px); }
+.reading-edition .publication-home-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 clamp(6px, 2.5vw, 32px);
+  border-bottom: 1px solid var(--gazette-rule);
+  background: var(--gazette-paper);
+}
+.publication-home-nav a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding-inline: 2px;
+  color: var(--gazette-muted);
+  font-size: clamp(.8rem, 1.2vw, .94rem);
+  text-decoration: none;
+}
+.reading-edition .publication-home-nav .publication-home-tools {
+  margin-inline-start: auto;
+  gap: 0;
+}
+
+.reading-edition .publication-home-nav .publication-home-tools :is(.library-search-link, .archive-notice-trigger) {
+  width: 40px;
+}
+.publication-home-nav a:hover { color: var(--gazette-action); text-decoration: underline; }
+
+.publication-front {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  column-gap: clamp(20px, 3.2vw, 44px);
+  border-top: 2px solid var(--gazette-ink);
+}
+.publication-latest {
+  padding-inline-start: clamp(18px, 2.8vw, 38px);
+  border-inline-start: 1px solid var(--gazette-rule);
+}
+.publication-home :is(h2, h3) { margin: 0; font-family: var(--headline); }
+.publication-home h3 a { text-decoration: none; overflow-wrap: anywhere; }
+.publication-home h3 a:hover { color: var(--gazette-action); text-decoration: underline; text-underline-offset: .17em; }
+.publication-home .publication-section-label {
+  padding-block: 11px 9px;
+  color: var(--gazette-action);
+  font-family: var(--publication-body-font);
+  font-size: .86rem;
+  font-weight: 650;
+}
+.publication-lead { padding: 7px 0 20px; }
+.publication-lead h3 { font-size: clamp(1.95rem, 4.3vw, 3.65rem); line-height: 1.13; font-weight: 700; }
+.publication-lead p { max-width: 44rem; line-height: 1.7; margin-block: 10px; }
+.publication-text-link { color: var(--gazette-action); font-size: .86rem; text-underline-offset: .2em; }
+.publication-recommendations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(14px, 2.4vw, 30px);
+  border-top: 1px solid var(--gazette-rule);
+}
+.publication-recommendations article { padding-block: 13px 0; }
+.publication-recommendations h3 { font-size: clamp(1.2rem, 1.9vw, 1.65rem); line-height: 1.35; }
+.publication-recommendations p,
+.publication-about p { margin: 6px 0 0; font-size: .9rem; line-height: 1.65; color: var(--gazette-muted); }
+.publication-latest ul,
+.publication-index ul { margin: 0; padding: 0; list-style: none; }
+.publication-latest li { padding: 10px 0 12px; border-top: 1px solid var(--gazette-rule); }
+.publication-latest h3 { font-size: clamp(1.05rem, 1.5vw, 1.3rem); line-height: 1.4; }
+.publication-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 4px; font-size: .76rem; color: var(--gazette-muted); }
+.publication-meta a { color: var(--gazette-action); text-decoration: none; }
+.publication-meta a:hover { text-decoration: underline; }
+.publication-index,
+.publication-about { border-top: 1px solid var(--gazette-rule); }
+.publication-index ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.publication-index li + li { border-inline-start: 1px solid var(--gazette-rule); }
+.publication-index a { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 10px 14px; text-decoration: none; }
+.publication-index li:first-child a { padding-inline-start: 0; }
+.publication-index a:hover strong { color: var(--gazette-action); text-decoration: underline; }
+.publication-index strong { font: 700 clamp(1.12rem, 2vw, 1.5rem)/1.3 var(--headline); }
+.publication-index span { color: var(--gazette-muted); font-size: .8rem; }
+.publication-about p { max-width: 48rem; }
+
+@media (max-width: 680px) {
+  .publication-front { grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+  .publication-latest { padding-inline-start: 0; border-inline-start: 0; border-top: 1px solid var(--gazette-rule); }
+  .publication-index a, .publication-index li:first-child a { flex-direction: column; padding-inline: 7px; }
+  .publication-index li:first-child a { padding-inline-start: 0; }
+}
+
+/* 经典版沿用原来的开场，新版显示女权纲领。 */
+.home-hero__reading,
+.reading-edition .home-hero__classic { display: none; }
+.reading-edition .home-hero__reading { display: grid; }
+
+.reading-edition .home-hero {
+  background: var(--gazette-paper, #faf6ee);
+}
+.home-hero__reading {
+  width: min(100%, 56rem);
+  gap: clamp(12px, 3vh, 26px);
+}
+.home-hero__reading .home-hero__line {
+  color: var(--gazette-seal, #863c36);
+  font-family: var(--publication-display-font, "Songti SC", SimSun, serif);
+  font-size: clamp(2.4rem, min(9vw, 15vh), 5.4rem);
+}
+.home-hero__principles {
+  display: grid;
+  gap: clamp(10px, 2vh, 20px);
+  margin: 0;
+  padding-top: clamp(10px, 2vh, 20px);
+  color: var(--gazette-ink, #29231f);
+  font-family: var(--publication-body-font, system-ui);
+  font-size: clamp(.95rem, 2.1vw, 1.15rem);
+  line-height: 1.7;
+}
+
+.home-hero__principles ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px clamp(12px, 2.5vw, 28px);
+}
+.home-hero__principles li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.home-hero__initial {
+  color: var(--gazette-seal, #863c36);
+  font-size: 1.28em;
+  font-weight: 800;
+}
+
+.publication-preface { display: none; }
+
+.reading-edition .publication-preface {
+  display: block;
+  padding-block: clamp(14px, 2.5vw, 24px);
+  border-bottom: 1px solid var(--gazette-rule);
+  text-align: center;
+}
+
+.publication-preface p {
+  margin: 0;
+  color: var(--gazette-ink);
+  font: 500 clamp(1.03rem, 2vw, 1.28rem)/1.65 var(--headline);
+}
+
+.reading-edition .body-home .site-main { padding-bottom: 6px; }
+
+.reading-edition .body-home .site-footer { margin-top: 10px; }
+
+.footer-edition-switch {
+  display: inline-flex;
+  align-items: flex-end;
+  min-height: 44px;
+  padding: 0 0 3px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.footer-edition-switch:hover { color: var(--gazette-action, #863c36); }
+.footer-edition-switch:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

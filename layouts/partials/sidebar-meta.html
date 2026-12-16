@@ -1,23 +1,7 @@
 {{ $publicationPage := . }}
 {{ $author := .Params.author | default site.Params.author.name | default "" }}
-{{ $toc := .TableOfContents }}
-{{ $hasTOC := gt (len (findRE "<li" (printf "%s" $toc))) 0 }}
-{{ $tocNumbered := true }}
-{{ if isset .Params "toc_numbered" }}
-  {{ $tocNumbered = .Params.toc_numbered }}
-{{ end }}
-{{ $tocClass := cond $tocNumbered "toc-nav" "toc-nav toc-nav--plain" }}
 
 <aside class="sidebar-stack">
-  {{ if $hasTOC }}
-    <section class="sidebar-card toc-card">
-      <h2 class="sidebar-card__title">文章目录</h2>
-      <div class="{{ $tocClass }}">
-        {{ $toc }}
-      </div>
-    </section>
-  {{ end }}
-
   <section class="sidebar-card article-info-card">
     <h2 class="sidebar-card__title">文章信息</h2>
 

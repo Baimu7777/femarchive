@@ -1,7 +1,7 @@
 {{ define "main" }}
   {{ $articleLimit := 6 }}
   {{ $searchLimit := 5 }}
-  {{ $recentPages := first $articleLimit (partial "sorted-articles.html" (where .Site.RegularPages "Section" "eq" "posts")) }}
+  {{ $recentPages := (partial "sorted-articles.html" (where .Site.RegularPages "Section" "eq" "posts")) }}
   {{ $newsPages := first 3 (sort (where .Site.RegularPages "Section" "eq" "news") "Date" "desc") }}
   {{ $lexiconPages := slice }}
   {{ with .Site.GetPage "section" "lexicon" }}
@@ -15,19 +15,39 @@
   {{ with $allsisData }}
     {{ $allsisGroupURL = .groupUrl | default $allsisGroupURL }}
   {{ end }}
-  {{ $mottoRaw := .Site.Params.motto | default "我们的身体共振于同一个潮汐，我们的斗争永不止息。" }}
-  {{ $mottoClean := replace $mottoRaw "。" "" }}
-  {{ $mottoLines := split $mottoClean "，" }}
+  {{ $motto := replace (.Site.Params.motto | default "我们的身体共振于同一个潮汐，我们的斗争永不止息。") "。" "" }}
+  {{ $mottoLines := split $motto "，" }}
 
   <div class="home-page">
     <section class="home-hero" aria-label="文库宣言" data-home-hero>
-      <div class="home-hero__inner">
+      <div class="home-hero__inner home-hero__classic">
         {{ if ge (len $mottoLines) 2 }}
           <p class="home-hero__line">{{ index $mottoLines 0 }}</p>
           <p class="home-hero__line">{{ index $mottoLines 1 }}</p>
         {{ else }}
-          <p class="home-hero__line">{{ $mottoClean }}</p>
+          <p class="home-hero__line">{{ $motto }}</p>
         {{ end }}
+      </div>
+      <div class="home-hero__inner home-hero__reading">
+        <h1 class="home-hero__line" id="home-principles-title">女权纲领</h1>
+        <div class="home-hero__principles">
+          <ul aria-label="六不">
+            <li><strong class="home-hero__initial">不</strong>恋爱</li>
+            <li><strong class="home-hero__initial">不</strong>性交</li>
+            <li><strong class="home-hero__initial">不</strong>结阍</li>
+            <li><strong class="home-hero__initial">不</strong>生育</li>
+            <li><strong class="home-hero__initial">不</strong>消费忤女产物</li>
+            <li><strong class="home-hero__initial">不</strong>与虜屌非利益交流</li>
+          </ul>
+          <ul aria-label="六脱">
+            <li><strong class="home-hero__initial">脱</strong>美役</li>
+            <li><strong class="home-hero__initial">脱</strong>宗教</li>
+            <li><strong class="home-hero__initial">脱</strong>偶像</li>
+            <li><strong class="home-hero__initial">脱</strong>宅</li>
+            <li><strong class="home-hero__initial">脱</strong>孝</li>
+            <li><strong class="home-hero__initial">脱</strong>民族主义</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -35,6 +55,7 @@
       {{ partial "header.html" . }}
 
       <div class="shell home-shell">
+        {{ partial "publication-home.html" . }}
         <section class="section-card section-card--allsis-banner" id="group-entrances" aria-labelledby="group-entrances-title">
           <div class="allsis-banner">
             <div class="allsis-banner__body">
@@ -64,7 +85,36 @@
           </div>
         </section>
 
-        <section class="home-grid">
+        <div class="shell publication-preface">
+          <p>反孝、反阍，反育。<br>争财产权、争政治权，争武力权。</p>
+        </div>
+        <nav class="shell publication-home-nav" aria-label="文库栏目">
+          {{ range slice (dict "name" "文章" "path" "posts/") (dict "name" "词条" "path" "lexicon/") (dict "name" "新闻" "path" "news/") (dict "name" "人物" "path" "figures/") }}
+            <a href="{{ .path | relLangURL }}">{{ .name }}</a>
+          {{ end }}
+        </nav>
+
+        <script>
+          if (document.documentElement.classList.contains('reading-edition')) {
+            const header = document.querySelector('.home-content > .site-header');
+            const group = document.getElementById('group-entrances');
+            const tools = header.querySelector('.site-nav');
+            const topTools = document.createElement('div');
+            topTools.className = 'reading-top-tools publication-home-tools';
+            topTools.append(...tools.querySelectorAll('.library-search-link, .archive-notice-trigger'));
+            const navigation = document.querySelector('.publication-home-nav');
+            navigation.append(topTools);
+            header.before(navigation);
+            const submit = group.querySelector('.allsis-entry--submit');
+            submit.querySelector('.allsis-entry__title').textContent = '投稿';
+            submit.classList.add('reading-masthead-submit');
+            header.querySelector('.reading-group-links').append(submit);
+            tools.hidden = true;
+            group.hidden = true;
+            header.append(document.querySelector('.publication-preface'));
+          }
+        </script>
+        <section class="home-grid publication-classic-grid">
           <div class="home-main">
             <section class="section-card section-card--latest">
               <div class="section-heading">
@@ -103,8 +153,8 @@
               </section>
 
               <div class="latest-grid home-search-results" id="homeLatestGrid">
-                {{ range $recentPages }}
-                  {{ partial "card.html" (dict "page" .) }}
+                {{ range $index, $page := first $articleLimit $recentPages }}
+                  {{ partial "card.html" (dict "page" $page "compact" (ge $index $articleLimit)) }}
                 {{ else }}
                   <article class="entry-card entry-card--empty">
                     <h3 class="entry-card__title">暂时还没有文章</h3>
@@ -204,7 +254,28 @@
           </aside>
         </section>
 
-        <section id="feedback" class="section-card"><h2>问题申报</h2><p>这里集中展示文章、词条、新闻的问题申报，以及对整个网站的意见。</p>{{ partial "feedback-form.html" . }}</section>
+        <script>
+          document.addEventListener('DOMContentLoaded', () => {
+            const switcher = document.getElementById('edition-switch');
+            const root = document.documentElement;
+            const isReading = root.classList.contains('reading-edition');
+            const updateSwitchLabel = () => {
+              const target = root.classList.contains('reading-edition') ? '经典版' : '新版';
+              switcher.title = '切换到' + target;
+              switcher.setAttribute('aria-label', '全女权，' + switcher.title);
+            };
+            updateSwitchLabel();
+            switcher.addEventListener('click', () => {
+              try {
+                localStorage.setItem('library-edition', isReading ? 'classic' : 'reading');
+                location.reload();
+              } catch {
+                return;
+              }
+            });
+          });
+        </script>
+        <section id="feedback" class="section-card"><h2>问题申报</h2><p>查看内容纠错和网站建议。</p><p class="report-selection-hint">选中页面文字，可复制或纠错。</p>{{ partial "feedback-form.html" . }}</section>
 
       </div>
     </div>

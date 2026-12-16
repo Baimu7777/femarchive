@@ -11,13 +11,13 @@
         <span>
           {{ $page.Date.Format "2006.01.02" }}
           {{ if and (eq $page.Section "posts") (isset $page.Params "lastmod") ($page.Lastmod.After $page.Date) }}
-            <strong title="更新于 {{ $page.Lastmod.Format "2006.01.02" }}">正文更新</strong>
+            <strong data-update-path="{{ $page.RelPermalink }}" data-update-version="{{ $page.Lastmod.Unix }}" title="正文更新于 {{ $page.Lastmod.Format "2006.01.02" }}">正文更新</strong>
           {{ end }}
         </span>
       </div>
     </div>
 
-    <h3 class="archive-card__title">{{ $page.Title }}</h3>
+    <h3 class="archive-card__title">{{ $page.Title }}{{ if eq $page.Section "posts" }}<span class="post-new-label" data-new-post-path="{{ $page.RelPermalink }}" data-published-at="{{ $page.Date.Unix }}" hidden>新帖</span>{{ end }}</h3>
     {{ with $tags }}
       <div class="archive-chip-row archive-card__tags">
         {{ range first 3 . }}<span class="chip chip--tag">#{{ . }}</span>{{ end }}

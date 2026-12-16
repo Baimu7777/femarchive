@@ -2,14 +2,24 @@
 <html lang="zh-CN">
 <head>
   {{ partial "head.html" . }}
+  <script>
+    try {
+      if (localStorage.getItem('library-edition') === 'reading') {
+        document.documentElement.classList.add('{{ if .IsHome }}reading-edition{{ else }}reading-interior{{ end }}');
+      }
+    } catch {}
+  </script>
 </head>
-<body data-notification-bridge="{{ if site.Params.notifications.bridge }}true{{ else }}false{{ end }}" class="body-kind-{{ .Kind }} body-section-{{ .Section }}{{ if .IsHome }} body-home{{ end }}"{{ if site.Params.comments.enable }} data-waline-server-url="{{ site.Params.comments.serverURL }}"{{ end }}>
+<body{{ if and .IsPage (eq .Section "posts") }} data-post-path="{{ .RelPermalink }}" data-post-version="{{ .Lastmod.Unix }}"{{ end }} data-notification-bridge="{{ if site.Params.notifications.bridge }}true{{ else }}false{{ end }}" class="body-kind-{{ .Kind }} body-section-{{ .Section }}{{ if .IsHome }} body-home{{ end }}"{{ if site.Params.comments.enable }} data-waline-server-url="{{ site.Params.comments.serverURL }}"{{ end }}>
   {{ partial "mobile-nav.html" . }}
   {{ if not .IsHome }}
     {{ partial "header.html" . }}
+    {{ partial "reading-interior-nav.html" . }}
   {{ end }}
   <main class="site-main">
-    <p class="report-selection-hint shell">选中页面文字，可复制或纠错。</p>
+    {{ if not .IsHome }}
+      <div class="shell"><p class="report-selection-hint">选中页面文字，可复制或纠错。</p></div>
+    {{ end }}
     {{ block "main" . }}{{ end }}
   </main>
 {{ partial "footer.html" . }}

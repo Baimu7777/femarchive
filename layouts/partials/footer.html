@@ -6,16 +6,17 @@
         {{ .Site.Params.about }}
       </p>
 
-      <p class="footer-bar__group">
-        <strong>豆瓣小组：</strong>
-        <span>{{ site.Params.groupName | default "全女评审团" }}</span>
-        <span class="footer-bar__sep">·</span>
-        <a href="https://hermarks.feminism-nv.top/" target="_blank" rel="noopener noreferrer">
-          {{ site.Params.groupDesc | default "书影文舆评分" }}
-        </a>
-      </p>
     </div>
-
+    <div class="footer-corners">
+      {{ if .IsHome }}
+      <button type="button" class="footer-wordmark footer-edition-switch" id="edition-switch" aria-label="全女权，切换版本">
+        <span class="archive-wordmark" aria-hidden="true">全<span>女</span>权</span>
+      </button>
+      {{ else }}
+      <a class="footer-wordmark" href="{{ "/" | relLangURL }}" aria-label="全女权，返回文库首页">
+        <span class="archive-wordmark" aria-hidden="true">全<span>女</span>权</span>
+      </a>
+      {{ end }}
     {{ with site.Home.OutputFormats.Get "RSS" }}
     <a
       class="site-footer__rss"
@@ -31,5 +32,6 @@
       <span>RSS</span>
     </a>
     {{ end }}
+    </div>
   </div>
 </footer>

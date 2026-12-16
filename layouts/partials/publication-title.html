@@ -1,0 +1,11 @@
+{{- $title := . -}}
+{{- $translated := findRESubmatch `^([^\p{Han}]*[A-Za-z][^\p{Han}]*?)[[:space:]]*([\p{Han}].*)$` $title 1 -}}
+{{- if not $translated -}}
+  {{- $translated = findRESubmatch `^(.+\p{Han}[^A-Za-z]*?)[[:space:]]+([A-Za-z][^\p{Han}]*[[:space:]][^\p{Han}]+)$` $title 1 -}}
+{{- end -}}
+{{- with $translated -}}
+  {{- $parts := index . 0 -}}
+  <span>{{ strings.TrimSpace (index $parts 1) }}</span> <span class="publication-title-continuation">{{ strings.TrimSpace (index $parts 2) }}</span>
+{{- else -}}
+  {{- $title -}}
+{{- end -}}

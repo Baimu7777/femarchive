@@ -1,0 +1,74 @@
+{{- $sections := slice
+  (dict "key" "posts" "name" "文章" "unit" "篇")
+  (dict "key" "lexicon" "name" "词条" "unit" "条")
+  (dict "key" "news" "name" "新闻" "unit" "则")
+  (dict "key" "figures" "name" "人物" "unit" "位")
+-}}
+{{- $articles := where site.RegularPages "Section" "posts" -}}
+{{- $featured := slice -}}
+{{- range slice "261024" "261001" "261035" -}}
+  {{- $featured = $featured | append (where $articles "Params.slug" .) -}}
+{{- end -}}
+{{- $catalog := where site.RegularPages "Section" "in" (slice "posts" "lexicon" "news" "figures") -}}
+{{- $recent := first 5 (sort (complement $featured $catalog) "Lastmod" "desc") -}}
+
+<div class="publication-home">
+  <div class="publication-front">
+    {{ with $featured }}
+      <section class="publication-editors" aria-labelledby="publication-editors-title">
+        <h2 class="publication-section-label" id="publication-editors-title">编辑选读</h2>
+        {{ $lead := index . 0 }}
+        <article class="publication-lead">
+          <h3><a href="{{ $lead.RelPermalink }}">{{ partial "publication-title.html" $lead.Title }}</a></h3>
+          {{ with partial "preview-text.html" (dict "page" $lead "limit" 190) }}<p>{{ . }}</p>{{ end }}
+          <a class="publication-text-link" href="{{ $lead.RelPermalink }}">阅读全文</a>
+        </article>
+        {{ with after 1 . }}
+          <div class="publication-recommendations">
+            {{ range . }}
+              <article>
+                <h3><a href="{{ .RelPermalink }}">{{ partial "publication-title.html" .Title }}</a></h3>
+                {{ with partial "preview-text.html" (dict "page" . "limit" 78) }}<p>{{ . }}</p>{{ end }}
+              </article>
+            {{ end }}
+          </div>
+        {{ end }}
+      </section>
+    {{ end }}
+    {{ with $recent }}
+      <section class="publication-latest" aria-labelledby="publication-latest-title">
+        <h2 class="publication-section-label" id="publication-latest-title">最新收录</h2>
+        <ul>
+          {{ range . }}
+            {{ $entry := . }}
+            <li>
+              <p class="publication-meta">
+                {{ range where $sections "key" $entry.Section }}<a href="{{ printf "%s/" .key | relLangURL }}">{{ .name }}</a>{{ end }}
+                {{ with .Lastmod }}<time datetime="{{ .Format "2006-01-02" }}">{{ .Format "2006.01.02" }}</time>{{ end }}
+              </p>
+              <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+            </li>
+          {{ end }}
+        </ul>
+      </section>
+    {{ end }}
+  </div>
+
+  <section class="publication-index" aria-labelledby="publication-index-title">
+    <h2 class="publication-section-label" id="publication-index-title">文库索引</h2>
+    <ul>
+      {{ range $sections }}
+        {{ $section := site.GetPage "section" .key }}
+        {{ $unit := .unit }}
+        <li><a href="{{ printf "%s/" .key | relLangURL }}"><strong>{{ .name }}</strong>{{ with $section }}<span>{{ len .RegularPages }} {{ $unit }}</span>{{ end }}</a></li>
+      {{ end }}
+    </ul>
+  </section>
+
+  {{ with site.Params.about }}
+    <section class="publication-about" aria-labelledby="publication-about-title">
+      <h2 class="publication-section-label" id="publication-about-title">关于文库</h2>
+      <p>{{ . }}</p>
+    </section>
+  {{ end }}
+</div>

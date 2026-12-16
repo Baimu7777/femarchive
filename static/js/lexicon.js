@@ -1,7 +1,7 @@
 // 词条目录：字母与立场筛选、词语卡片、词条之间的自动互链与返回。
 // 行为对齐论坛的词条页；目录数据由页面内嵌的 JSON 提供，词条正文在打开卡片时
 // 才从词条自己的页面读取，目录页不随词条数量变成一整本书。
-// 自动互链与悬停预览在 lexicon-peek.js 里，和单独的词条页、文章共用。
+// 词条自动互链在 lexicon-peek.js 里，和单独的词条页、文章共用。
 (function () {
   var root = document.querySelector('.lexicon-directory');
   if (!root) return;
@@ -163,7 +163,6 @@
       toTopSoon();
     }, function () { if (shown === entry.url) showBodyFailure(entry); });
     backButton.hidden = stack.length < 2;
-    if (window.LexiconPeek) window.LexiconPeek.hide();
     showComments(entry);
   }
 

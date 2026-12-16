@@ -56,6 +56,43 @@
         if (readStoredNumber(key) !== value) localStorage.setItem(key, String(value));
       } catch {}
     };
+    const postPrefix = 'femarchive:post-read:';
+    const syncPostUpdates = () => {
+      if (document.visibilityState !== 'visible') return;
+      const { postPath, postVersion } = document.body.dataset;
+      if (postPath && Number(postVersion) > (readStoredNumber(postPrefix + postPath) ?? 0)) {
+        storeNumber(postPrefix + postPath, Number(postVersion));
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const newPostLifetime = 7 * 24 * 60 * 60;
+      document.querySelectorAll('.reading-window [data-new-post-path]').forEach(label => {
+        const published = Number(label.dataset.publishedAt);
+        label.hidden = published > now || now - published >= newPostLifetime ||
+          (readStoredNumber(postPrefix + label.dataset.newPostPath) ?? 0) >= published;
+      });
+      document.querySelectorAll('[data-update-path]').forEach(label => {
+        const title = label.closest('.reading-window .archive-card')?.querySelector('.archive-card__title');
+        if (title && label.parentElement !== title) {
+          label.setAttribute('aria-label', '正文更新');
+          label.textContent = '更新';
+          title.append(label);
+        }
+        label.hidden = readStoredNumber(postPrefix + label.dataset.updatePath) >= Number(label.dataset.updateVersion);
+      });
+    };
+    syncPostUpdates();
+    window.addEventListener('pageshow', syncPostUpdates);
+    document.addEventListener('visibilitychange', syncPostUpdates);
+    window.addEventListener('storage', event => {
+      if (!event.key || event.key.startsWith(postPrefix)) syncPostUpdates();
+    });
+    // Search and pagination may replace the original cards.
+    new MutationObserver(records => {
+      if (records.some(record => Array.from(record.addedNodes).some(node =>
+        node.nodeType === 1 && (node.matches('[data-update-path], [data-new-post-path]') || node.querySelector('[data-update-path], [data-new-post-path]'))
+      ))) syncPostUpdates();
+    }).observe(document.body, {childList:true, subtree:true});
+
     let firstVisit = readStoredNumber(firstVisitKey);
     let commentTimes = {};
     let unreadReplyLabel;
@@ -117,7 +154,8 @@
       if (loadedCommentCounts.has(target)) return;
       const container = target.closest('.card-comment-count');
       // A list restored after a search already carries the badge element.
-      const existingBadge = container?.nextElementSibling?.classList.contains('comment-unread-badge') ? container.nextElementSibling : null;
+      const sibling = container?.nextElementSibling;
+      const existingBadge = sibling?.classList.contains('comment-unread-badge') ? sibling : null;
       const badge = existingBadge || (container ? document.createElement('span') : null);
       if (badge && !existingBadge) {
         badge.className = 'comment-unread-badge';
@@ -136,6 +174,7 @@
             readStoredNumber(commentTimeKey(target)), firstVisit, legacyCount !== null);
           if (previous === null && state.count !== null && !label) storeNumber(key, state.count);
           badge.hidden = !label;
+          badge.title = label || '';
           if (badge.textContent !== label) badge.textContent = label;
         },
       };
@@ -892,12 +931,6 @@
 
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && wrap.classList.contains('is-open')) {
-          closePanel();
-        }
-      });
-
-      window.addEventListener('resize', () => {
-        if (window.innerWidth > 720 && wrap.classList.contains('is-open')) {
           closePanel();
         }
       });
