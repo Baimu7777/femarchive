@@ -519,8 +519,7 @@
   .report-form button, .report-list__expand, [data-report-more],
   .archive-notice-dialog button, .search-more, .comment-panel__login,
   .scope-pill, .join-quick-links a, .posts-category-entry,
-  .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .back-to-top,
-  .mobile-toc__toggle, .mobile-toc__close, .lexicon-index-toggle
+  .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .lexicon-index-toggle
 ) {
   border: 1px solid var(--gazette-rule);
   border-radius: 0;
@@ -532,8 +531,7 @@
 :is(.reading-edition, .reading-interior) :is(
   .report-form button, .report-list__expand, [data-report-more], .archive-notice-dialog button,
   .search-more, .comment-panel__login, .scope-pill, .join-quick-links a, .posts-category-entry,
-  .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .back-to-top,
-  .mobile-toc__toggle, .mobile-toc__close, .lexicon-index-toggle
+  .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .lexicon-index-toggle
 ):hover,
 :is(.reading-edition, .reading-interior) :is(
   .archive-notice-tabs [aria-selected="true"],
@@ -1250,4 +1248,70 @@
     grid-template-columns: minmax(11rem, max-content) minmax(0, 1fr);
     align-items: start;
   }
+}
+
+/* 新版的提醒沿用刊面的砖红和纸色，包括列表动态插入的徽标。 */
+:is(.reading-edition, .reading-interior)
+:is(.archive-card, #homeLatestGrid .archive-card__title, .publication-meta)
+:is(.post-new-label, .comment-unread-badge, [data-update-path]):not([hidden]) {
+  --notice-ink: var(--gazette-action);
+  --notice-paper: color-mix(in srgb, var(--gazette-paper) 90%, var(--gazette-action));
+  padding: .14em .5em;
+  border: 1px solid color-mix(in srgb, var(--notice-ink) 24%, var(--notice-paper));
+  border-radius: 3px;
+  background: var(--notice-paper);
+  color: var(--notice-ink);
+  box-shadow: none;
+  font: 650 .75rem/1.35 var(--publication-body-font);
+}
+
+:is(.reading-edition, .reading-interior)
+:is(.archive-card, #homeLatestGrid .archive-card__title, .publication-meta)
+.post-new-label:not([hidden]) {
+  --notice-paper: var(--gazette-action);
+  --notice-ink: var(--gazette-paper);
+}
+
+:is(.reading-edition, .reading-interior)
+:is(.archive-card, #homeLatestGrid .archive-card__title, .publication-meta)
+[data-update-path]:not([hidden]) {
+  --notice-paper: var(--gazette-tint);
+  --notice-ink: var(--gazette-ink);
+}
+
+/* 新版悬浮按钮使用淡砖红色，文章页三个按钮各占一格。 */
+:is(.reading-edition, .reading-interior) :is(.mobile-toc__toggle, .mobile-toc__close, .back-to-top) {
+  border: 1px solid color-mix(in srgb, var(--gazette-action) 26%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--gazette-action) 12%, var(--gazette-paper));
+  box-shadow: none;
+  color: var(--gazette-action);
+}
+
+:is(.reading-edition, .reading-interior) :is(.mobile-toc__toggle, .mobile-toc__close, .back-to-top):is(:hover, :focus-visible, :active) {
+  border-color: var(--gazette-action);
+  background: color-mix(in srgb, var(--gazette-action) 19%, var(--gazette-paper));
+  box-shadow: none;
+}
+
+.reading-interior:has(.article-jump) {
+  --article-control-size: 44px;
+  --article-control-step: calc(var(--article-control-size) + 10px);
+  --article-control-bottom: calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.reading-interior:has(.article-jump) :is(.mobile-toc__toggle, .article-jump) {
+  right: calc(env(safe-area-inset-right) + 14px);
+  width: var(--article-control-size);
+  height: var(--article-control-size);
+  bottom: var(--article-control-bottom);
+}
+
+.reading-interior .jump-to-comments.is-visible + .back-to-top {
+  margin-bottom: var(--article-control-step);
+}
+
+.reading-interior:has(.article-jump) .mobile-toc__toggle {
+  top: auto;
+  bottom: calc(var(--article-control-bottom) + 2 * var(--article-control-step));
 }

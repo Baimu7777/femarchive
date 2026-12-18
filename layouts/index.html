@@ -353,8 +353,12 @@
             details.append(summary, ...feedback.childNodes);
             feedback.append(details);
             function revealLinkedReport() {
-              const target = document.getElementById(location.hash.slice(1));
-              if (target && details.contains(target) && !summary.contains(target)) details.open = true;
+              const hash = location.hash;
+              const target = document.getElementById(hash.slice(1));
+              if (hash === '#feedback' || hash.startsWith('#report-') ||
+                  (target && details.contains(target) && !summary.contains(target))) {
+                details.open = true;
+              }
             }
             revealLinkedReport();
             window.addEventListener('hashchange', revealLinkedReport);

@@ -19,7 +19,7 @@
 {{- range slice "261001" "261035" -}}
   {{- $support = $support | append (where (index $pagesBySection "posts") "Params.slug" .) -}}
 {{- end -}}
-{{- $latest := first 5 (sort $all "PublishDate" "desc") -}}
+{{- $latest := first 5 (sort $all "Lastmod" "desc") -}}
 
 <div class="publication-home">
   <section class="publication-home-section publication-editors" aria-labelledby="publication-editors-title">
@@ -65,26 +65,21 @@
   {{ range $sections }}
     {{ $item := . }}
     {{ $pages := index $pagesBySection .key }}
-    {{ $sortField := cond (in (slice "lexicon" "figures") .key) "Lastmod" "PublishDate" }}
-    {{ $distinct := complement $lead $support $latest $pages }}
-    {{ $shown := first .limit (sort $distinct $sortField "desc") }}
-    {{ if lt (len $shown) (math.Min .limit (len (complement $lead $support $pages))) }}
-      {{ $shown = first .limit (sort (complement $lead $support $pages) $sortField "desc") }}
-    {{ end }}
+    {{ $shown := sort $pages "Lastmod" "desc" }}
     <section class="publication-home-section publication-catalog publication-catalog--{{ .key }}" aria-labelledby="home-index-{{ .key }}">
       <header class="publication-catalog-heading">
         <h2 class="publication-section-label" id="home-index-{{ .key }}">{{ .name }} <small>{{ len $pages }} {{ .unit }}</small></h2>
         <a class="publication-text-link" href="{{ printf "%s/" .key | relLangURL }}">查看全部{{ .name }}</a>
       </header>
       {{ if eq .key "posts" }}
-        {{ partial "publication-home-posts.html" (dict "pages" $pages "shown" $shown) }}
+        {{ partial "publication-home-posts.html" (dict "pages" $shown "limit" .limit) }}
       {{ else if eq .key "lexicon" }}
         {{ partial "publication-home-lexicon.html" $pages }}
       {{ else }}
       {{ with $shown }}
-        <ul class="publication-catalog-list">
-          {{ range $page := . }}
-            <li>
+        <ul class="publication-catalog-list" data-publication-activity="{{ $item.limit }}">
+          {{ range $index, $page := . }}
+            <li data-updated-at="{{ $page.Lastmod.UnixMilli }}" data-comment-path="{{ $page.Params.comment_path | default $page.RelPermalink }}"{{ if ge $index $item.limit }} hidden{{ end }}>
               {{ if eq $item.key "news" }}<time class="publication-news-date" datetime="{{ $page.PublishDate.Format "2006-01-02" }}">{{ $page.PublishDate.Format "2006.01.02" }}</time>{{ end }}
               <h3><a href="{{ $page.RelPermalink }}">{{ $page.Title }}</a></h3>
               {{ partial "publication-home-meta.html" (dict "page" $page "hideDate" (eq $item.key "news")) }}

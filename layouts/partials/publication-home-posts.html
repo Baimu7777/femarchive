@@ -1,9 +1,9 @@
-{{- $pages := sort .pages "PublishDate" "desc" -}}
+{{- $pages := .pages -}}
 {{- $categories := slice -}}
 {{- range $pages -}}
   {{- with .Params.categories }}{{ $categories = $categories | append . }}{{ end -}}
 {{- end -}}
-{{- $filters := slice (dict "name" "全部" "pages" .shown) -}}
+{{- $filters := slice (dict "name" "全部" "pages" $pages "limit" .limit) -}}
 {{- $mergedCategories := slice "语言回声" "思考讨论" "女身优势" "狩猎经验" "结构辨析" "理论分野" -}}
 {{- range (sort (uniq (complement $mergedCategories $categories))) -}}
   {{- $matches := where $pages "Params.categories" "intersect" (slice .) -}}
@@ -26,12 +26,14 @@
   {{ range $index, $filter := $filters }}
     <div id="home-posts-{{ $index }}" aria-label="{{ $filter.name }}文章" role="region"{{ if ne $index 0 }} hidden{{ end }}>
       {{ with $filter.pages }}
-        <ul class="publication-catalog-list">
-          {{ range . }}
-            <li>
+        <ul class="publication-catalog-list" data-publication-activity="{{ $filter.limit | default 0 }}">
+          {{ range $position, $page := . }}
+            <li data-updated-at="{{ $page.Lastmod.UnixMilli }}" data-comment-path="{{ $page.Params.comment_path | default $page.RelPermalink }}"{{ if and $filter.limit (ge $position $filter.limit) }} hidden{{ end }}>
+              {{ with $page }}
               <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
               {{ partial "publication-home-meta.html" (dict "page" .) }}
               {{ with partial "preview-text.html" (dict "page" . "limit" 125) }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
+              {{ end }}
             </li>
           {{ end }}
         </ul>

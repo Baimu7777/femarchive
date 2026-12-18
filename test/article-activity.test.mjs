@@ -12,8 +12,9 @@ test('only public article comments and replies contribute to activity', () => {
     { url: path, status: 'approved', time: now + 1000 },
     { url: '/feedback/posts/旧文章/', status: 'approved', time: now - 100 },
     { url: '/news/262001/', status: 'approved', time: now - 100 },
+    { url: '/figures/figure/', status: 'approved', time: now - 200 },
   ], now);
-  assert.deepEqual(results, { [path]: now - 2000 });
+  assert.deepEqual(results, { [path]: now - 2000, '/news/262001/': now - 100, '/figures/figure/': now - 200 });
 });
 
 test('pin stays first and replies use the original thread path across pages', () => {

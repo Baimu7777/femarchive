@@ -1,8 +1,8 @@
 function articlePath(value) {
-  if (typeof value !== 'string' || !/^\/(posts|lexicon)\//.test(value)) return '';
+  if (typeof value !== 'string' || !/^\/(posts|lexicon|news|figures)\//.test(value)) return '';
   try {
     const path = decodeURI(value).replace(/\/+$/, '') + '/';
-    return /^\/(posts|lexicon)\/[^/?#\\]+\/$/u.test(path) ? path : '';
+    return /^\/(posts|lexicon|news|figures)\/[^/?#\\]+\/$/u.test(path) ? path : '';
   } catch {
     return '';
   }

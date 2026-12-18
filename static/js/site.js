@@ -169,6 +169,27 @@
       return activityRequest;
     };
     const refreshCommentActivity = () => { getCommentActivity().catch(() => {}); };
+    if (document.documentElement.classList.contains('reading-edition')) {
+      const lists = document.querySelectorAll('[data-publication-activity]');
+      if (lists.length) {
+        Promise.all([getCommentActivity(), import('/js/article-activity.js')])
+          .then(([times, { rankArticleCards }]) => {
+            for (const list of lists) {
+              const limit = Number(list.dataset.publicationActivity);
+              const cards = Array.from(list.children, element => ({
+                element,
+                updatedAt: Number(element.dataset.updatedAt),
+                commentPath: element.dataset.commentPath,
+              }));
+              rankArticleCards(cards, times).forEach(({ element }, index) => {
+                element.hidden = limit > 0 && index >= limit;
+                list.append(element);
+              });
+            }
+          }).catch(() => {});
+      }
+    }
+
 
     const watchCommentCount = (target) => {
       if (loadedCommentCounts.has(target)) return;

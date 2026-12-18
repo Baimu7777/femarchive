@@ -407,7 +407,7 @@ export function writeDocument(value, body, previous, plan) {
     const news = datedSection(value.section);
     const metadata = { title: value.title,
       // A news item has no author unless one is given, and no categories.
-      ...(news ? (value.author ? { author: value.author } : {}) : { author: value.author ?? '豆瓣-女阅组' }),
+      ...(news ? (value.author ? { author: value.author } : {}) : { author: value.author ?? '豆瓣-女议组' }),
       // The date Hugo shows and sorts by. A news item keeps the day it
       // happened; everything else is dated when the archive first takes it.
       date: news && value.publishDate ? value.publishDate : plan.date,
@@ -657,7 +657,7 @@ export function articleFields(document, section) {
   return {
     ...(PRESENTATIONS.includes(document.metadata.publication_layout) ? { presentation: document.metadata.publication_layout } : {}),
     title: text(document.metadata.title, 300) ? document.metadata.title : '',
-    author: text(document.metadata.author, 200, true) ? document.metadata.author : '豆瓣-女阅组',
+    author: text(document.metadata.author, 200, true) ? document.metadata.author : '豆瓣-女议组',
     date: document.metadata.date instanceof Date ? document.metadata.date.toISOString() : text(document.metadata.date, 100, true) ? document.metadata.date : '',
     license: text(document.metadata.license, 300, true) ? document.metadata.license : '该作品版权归原作者所有。',
     html: sanitizeHtml(figuresToCaptions(marked.parse(discussion.body, { async: false })), {

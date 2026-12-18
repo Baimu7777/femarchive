@@ -407,7 +407,9 @@ if(typeof document!=='undefined'){
  function open(root,quote){
    const editor=editors.get(root);
    if(quote)editor.setQuote(quote);
-   root.closest('details').open=true;
+   for (let details = root.closest('details'); details; details = details.parentElement.closest('details')) {
+     details.open = true;
+   }
    root.querySelector('textarea').focus();
  }
  if(siteEditor){

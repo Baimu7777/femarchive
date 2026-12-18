@@ -5,7 +5,7 @@ date: 2026-04-12T12:53:07+08:00
 slug: "261021"
 draft: false
 comments: true
-author: "豆瓣-女阅组"
+author: "豆瓣-女议组"
 categories:
   - "理论分野"
   - "思考讨论"
