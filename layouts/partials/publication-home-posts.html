@@ -1,0 +1,43 @@
+{{- $pages := sort .pages "PublishDate" "desc" -}}
+{{- $categories := slice -}}
+{{- range $pages -}}
+  {{- with .Params.categories }}{{ $categories = $categories | append . }}{{ end -}}
+{{- end -}}
+{{- $filters := slice (dict "name" "全部" "pages" .shown) -}}
+{{- $mergedCategories := slice "语言回声" "思考讨论" "女身优势" "狩猎经验" "结构辨析" "理论分野" -}}
+{{- range (sort (uniq (complement $mergedCategories $categories))) -}}
+  {{- $matches := where $pages "Params.categories" "intersect" (slice .) -}}
+  {{- $filters = $filters | append (dict "name" . "pages" $matches) -}}
+{{- end -}}
+{{- range $assigned := where site.Data.reading_categories "id" "in" (slice "casual" "feminist-thought" "womens-society" "herstory" "current-commentary") -}}
+{{- $matches := where $pages "RelPermalink" "in" $assigned.articles -}}
+{{- $filters = $filters | append (dict "name" $assigned.name "pages" $matches) -}}
+{{- end -}}
+<div data-home-posts>
+  {{ if gt (len $filters) 1 }}
+    <div class="publication-post-filters" role="group" aria-label="筛选文章分类" hidden>
+      {{ range $index, $filter := $filters }}
+        <button type="button" aria-controls="home-posts-{{ $index }}" aria-pressed="{{ eq $index 0 }}">
+          {{ $filter.name }}
+        </button>
+      {{ end }}
+    </div>
+  {{ end }}
+  {{ range $index, $filter := $filters }}
+    <div id="home-posts-{{ $index }}" aria-label="{{ $filter.name }}文章" role="region"{{ if ne $index 0 }} hidden{{ end }}>
+      {{ with $filter.pages }}
+        <ul class="publication-catalog-list">
+          {{ range . }}
+            <li>
+              <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+              {{ partial "publication-home-meta.html" (dict "page" .) }}
+              {{ with partial "preview-text.html" (dict "page" . "limit" 125) }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
+            </li>
+          {{ end }}
+        </ul>
+      {{ else }}
+        <p class="publication-excerpt">此分类暂无文章。</p>
+      {{ end }}
+    </div>
+  {{ end }}
+</div>

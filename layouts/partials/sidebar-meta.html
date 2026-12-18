@@ -21,7 +21,7 @@
       {{ end }}
 
       {{ with .Params.categories }}
-        <div class="sidebar-meta__row">
+        <div class="sidebar-meta__row{{ if eq $publicationPage.Section "posts" }} classic-article-categories{{ end }}">
           <span class="sidebar-meta__label">分类</span>
           <div class="sidebar-meta__value sidebar-meta__value--chips">
             {{ range . }}
@@ -29,6 +29,20 @@
             {{ end }}
           </div>
         </div>
+      {{ end }}
+
+      {{ if eq .Section "posts" }}
+        {{ $assigned := where site.Data.reading_categories "articles" "intersect" (slice .RelPermalink) }}
+        {{ with $assigned }}
+          <div class="sidebar-meta__row reading-article-categories">
+            <span class="sidebar-meta__label">分类</span>
+            <div class="sidebar-meta__value sidebar-meta__value--chips">
+              {{ range . }}
+                <a class="chip chip--category chip--link" href="{{ "categories/" | relLangURL }}#category-{{ .id }}">{{ .name }}</a>
+              {{ end }}
+            </div>
+          </div>
+        {{ end }}
       {{ end }}
 
       {{ with .Params.tags }}

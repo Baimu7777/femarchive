@@ -86,12 +86,33 @@
         </section>
 
         <div class="shell publication-preface">
-          <p>反孝、反阍，反育。<br>争财产权、争政治权，争武力权。</p>
+          <p><span><em>反</em>孝、<em>反</em>阍，<em>反</em>育。</span><span><em>争</em>财产权、<em>争</em>政治权，<em>争</em>武力权。</span></p>
+        </div>
+        <div class="publication-info-panels">
+          <section class="shell publication-about" id="publication-about-library" aria-labelledby="publication-about-library-title">
+            <h2 id="publication-about-library-title">关于文库</h2>
+            {{ with site.Params.about }}<p>{{ . }}</p>{{ end }}
+          <p class="publication-contact">如需<strong>投稿或联系我们</strong>，请点击<a href="{{ site.Params.submitURL | default "/submission-guidelines/" | relLangURL }}">这里</a>。</p>
+          </section>
+          <section class="shell publication-about" id="publication-about-group" aria-labelledby="publication-about-group-title">
+            <h2 id="publication-about-group-title">关于女议</h2>
+            <p>本组成员认同并践行radfem主张。共治管理，鼓励所有人用发言代替赞来表达自己的态度，用行动代替观望与等待她人。</p>
+            <p class="publication-contact">如有意愿入组或了解我们，请点击<a href="{{ "rules/" | relLangURL }}">这里</a>。</p>
+          </section>
         </div>
         <nav class="shell publication-home-nav" aria-label="文库栏目">
-          {{ range slice (dict "name" "文章" "path" "posts/") (dict "name" "词条" "path" "lexicon/") (dict "name" "新闻" "path" "news/") (dict "name" "人物" "path" "figures/") }}
-            <a href="{{ .path | relLangURL }}">{{ .name }}</a>
-          {{ end }}
+          <details class="publication-index-menu">
+            <summary>索引</summary>
+            <div class="publication-index-menu__links">
+              <a href="#publication-editors-title"><small aria-hidden="true">01</small>编辑选读</a>
+              <a href="#publication-latest-title"><small aria-hidden="true">02</small>最新更新</a>
+              <a href="#home-index-posts"><small aria-hidden="true">03</small>文章</a>
+              <a href="#home-index-lexicon"><small aria-hidden="true">04</small>词条</a>
+              <a href="#home-index-news"><small aria-hidden="true">05</small>新闻</a>
+              <a href="#home-index-figures"><small aria-hidden="true">06</small>人物</a>
+              <a href="#feedback-title"><small aria-hidden="true">07</small>问题反馈</a>
+            </div>
+          </details>
         </nav>
 
         <script>
@@ -103,15 +124,61 @@
             topTools.className = 'reading-top-tools publication-home-tools';
             topTools.append(...tools.querySelectorAll('.library-search-link, .archive-notice-trigger'));
             const navigation = document.querySelector('.publication-home-nav');
+            navigation.prepend(document.querySelector('.publication-preface'));
             navigation.append(topTools);
             header.before(navigation);
-            const submit = group.querySelector('.allsis-entry--submit');
-            submit.querySelector('.allsis-entry__title').textContent = '投稿';
-            submit.classList.add('reading-masthead-submit');
-            header.querySelector('.reading-group-links').append(submit);
+            const indexMenu = navigation.querySelector('.publication-index-menu');
+            const indexToggle = indexMenu.querySelector('summary');
+            for (const link of indexMenu.querySelectorAll('a')) {
+              const target = document.getElementById(link.hash.slice(1));
+              if (!target) {
+                link.remove();
+                continue;
+              }
+              target.classList.add('publication-index-target');
+              link.addEventListener('click', () => { indexMenu.open = false; });
+            }
+            document.addEventListener('click', event => {
+              if (!indexMenu.contains(event.target)) indexMenu.open = false;
+            });
+            document.addEventListener('keydown', event => {
+              if (event.key !== 'Escape' || !indexMenu.open) return;
+              indexMenu.open = false;
+              indexToggle.focus({ preventScroll: true });
+            });
+            const updateIndexOffset = () => {
+              const height = navigation.getBoundingClientRect().height;
+              document.documentElement.style.setProperty('--publication-nav-height', height + 'px');
+            };
+            updateIndexOffset();
+            new ResizeObserver(updateIndexOffset).observe(navigation);
+            const links = header.querySelector('.reading-group-links');
+            const panels = document.querySelector('.publication-info-panels');
+            header.append(panels);
+            links.replaceChildren();
+            const entries = Array.from(panels.querySelectorAll('.publication-about'), panel => {
+              const heading = panel.querySelector('h2');
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.textContent = heading.textContent;
+              button.setAttribute('aria-controls', panel.id);
+              heading.classList.add('sr-only');
+              links.append(button);
+              return { button, panel };
+            });
+            function showInfo(selected) {
+              for (const entry of entries) {
+                const active = entry === selected;
+                entry.panel.hidden = !active;
+                entry.button.setAttribute('aria-expanded', String(active));
+              }
+            }
+            for (const entry of entries) {
+              entry.button.addEventListener('click', () => showInfo(entry));
+            }
+            showInfo(entries[0]);
             tools.hidden = true;
             group.hidden = true;
-            header.append(document.querySelector('.publication-preface'));
           }
         </script>
         <section class="home-grid publication-classic-grid">
@@ -275,7 +342,24 @@
             });
           });
         </script>
-        <section id="feedback" class="section-card"><h2>问题申报</h2><p>查看内容纠错和网站建议。</p><p class="report-selection-hint">选中页面文字，可复制或纠错。</p>{{ partial "feedback-form.html" . }}</section>
+        <section id="feedback" class="section-card"><h2 id="feedback-title">问题申报</h2><p>查看内容纠错和网站建议。</p><p class="report-selection-hint">选中页面文字，可复制或纠错。</p>{{ partial "feedback-form.html" . }}</section>
+        <script>
+          if (document.documentElement.classList.contains('reading-edition')) {
+            const feedback = document.getElementById('feedback');
+            const title = document.getElementById('feedback-title');
+            const details = document.createElement('details');
+            const summary = document.createElement('summary');
+            summary.append(title);
+            details.append(summary, ...feedback.childNodes);
+            feedback.append(details);
+            function revealLinkedReport() {
+              const target = document.getElementById(location.hash.slice(1));
+              if (target && details.contains(target) && !summary.contains(target)) details.open = true;
+            }
+            revealLinkedReport();
+            window.addEventListener('hashchange', revealLinkedReport);
+          }
+        </script>
 
       </div>
     </div>

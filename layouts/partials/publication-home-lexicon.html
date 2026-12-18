@@ -1,0 +1,39 @@
+{{ $events := where . "Params.event" true }}
+{{ $concepts := complement $events . }}
+{{ with first 3 (sort $concepts "Lastmod" "desc") }}
+<section class="publication-lexicon-concepts" aria-label="立场与观点">
+  <h3>立场与观点</h3>
+  <dl>
+    {{ range . }}
+      <div>
+        <dt><a href="{{ .RelPermalink }}">{{ .Title }}</a></dt>
+        <dd>
+          {{ with index (dict "positive" "女权立场" "negative" "反女权立场") (.Params.polarity | default "") }}
+            <span class="publication-meta">{{ . }}</span>
+          {{ end }}
+          {{ with partial "preview-text.html" (dict "page" . "limit" 66) }}
+            <p class="publication-excerpt">{{ replaceRE "^([^。！？]+[。！？]).*$" "$1" . }}</p>
+          {{ end }}
+        </dd>
+      </div>
+    {{ end }}
+  </dl>
+</section>
+{{ end }}
+{{ with first 3 (sort $events "Lastmod" "desc") }}
+<section class="publication-lexicon-events" aria-label="事件与历史">
+  <h3>事件与历史</h3>
+  <ul>
+    {{ range . }}
+      <li>
+        <h4><a href="{{ .RelPermalink }}">{{ .Title }}</a></h4>
+        {{ $intro := partial "preview-text.html" (dict "page" . "limit" 92) }}
+        {{ with findRE `(?:18|19|20)[0-9]{2}年(?:[0-9]{1,2}月(?:[0-9]{1,2}日)?)?` $intro 1 }}
+          <p class="publication-meta">{{ index . 0 }}</p>
+        {{ end }}
+        {{ with $intro }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
+      </li>
+    {{ end }}
+  </ul>
+</section>
+{{ end }}

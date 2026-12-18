@@ -6,6 +6,11 @@
     try {
       if (localStorage.getItem('library-edition') === 'reading') {
         document.documentElement.classList.add('{{ if .IsHome }}reading-edition{{ else }}reading-interior{{ end }}');
+        {{ if .IsHome }}
+        if (/^#(?:publication-(?:editors|latest)-title|home-index-(?:posts|lexicon|news|figures)|feedback-title)$/.test(location.hash)) {
+          document.documentElement.classList.add('skip-home-intro');
+        }
+        {{ end }}
       }
     } catch {}
   </script>

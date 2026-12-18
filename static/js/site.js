@@ -1,4 +1,24 @@
 (() => {
+  if (!document.documentElement.classList.contains('reading-edition')) return;
+
+  const filters = document.querySelector('[data-home-posts] .publication-post-filters');
+  if (!filters) return;
+
+  const buttons = filters.querySelectorAll('button');
+  filters.hidden = false;
+  filters.addEventListener('click', (event) => {
+    const selected = event.target.closest('button');
+    if (!selected) return;
+
+    for (const button of buttons) {
+      const active = button === selected;
+      button.setAttribute('aria-pressed', String(active));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+    }
+  });
+})();
+
+(() => {
   const isHomePage =
     document.documentElement.classList.contains('body-home') ||
     document.body?.classList.contains('body-home');
@@ -13,7 +33,7 @@
     }, 0);
   };
 
-  if (isHomePage) {
+  if (isHomePage && !document.documentElement.classList.contains('skip-home-intro')) {
     try {
       if ('scrollRestoration' in history) {
         history.scrollRestoration = 'manual';
@@ -490,6 +510,9 @@
     filterForms.forEach((form) => {
       const input = form.querySelector('input[type="search"]');
       const clearButton = form.querySelector('[data-search-clear]');
+      const categorySelect = document.documentElement.classList.contains('reading-interior')
+        ? form.querySelector('[data-post-category]')
+        : null;
       const targetSelector = form.dataset.target;
       const emptySelector = form.dataset.empty;
       const paginationSelector = form.dataset.pagination;
@@ -667,10 +690,14 @@
 
       const filterIndexedItems = (data, keyword) => {
         const lowerKeyword = keyword.toLowerCase();
+        const category = categorySelect?.value;
+        const assignedPaths = categorySelect?.selectedOptions[0]?.dataset.articlePaths;
+        const assignedArticles = assignedPaths === undefined ? null : new Set(assignedPaths.split(' '));
 
         return data
           .filter((item) => {
             if (sectionFilter && item.section !== sectionFilter) return false;
+            if (category && !(assignedArticles?.has(item.url) ?? item.categories?.includes(category))) return false;
 
             if (taxonomyFilter && termFilter) {
               const values = Array.isArray(item[taxonomyFilter]) ? item[taxonomyFilter] : [];
@@ -790,7 +817,7 @@
         latestRequest = requestId;
 
         const keyword = input.value.trim();
-        if (!keyword) {
+        if (!keyword && !categorySelect?.value) {
           restoreOriginalList();
           return;
         }
@@ -835,6 +862,7 @@
       });
 
       input.addEventListener('input', handleFilterInput);
+      categorySelect?.addEventListener('change', handleFilterInput);
 
       const scrollToSearchResults = () => {
         if (form && typeof form.scrollIntoView === 'function') {

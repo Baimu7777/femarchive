@@ -6,7 +6,7 @@
     <div class="shell archive-shell posts-layout">
       <section class="archive-panel posts-main">
         <h1 class="interior-page-title">文章</h1>
-        <a class="posts-category-entry" href="{{ "/categories/" | relLangURL }}">全部分类 <span aria-hidden="true">→</span></a>
+        <a class="posts-category-entry posts-category-link" href="{{ "/categories/" | relLangURL }}">全部分类 <span aria-hidden="true">→</span></a>
         <section class="list-filter">
           <form
             class="local-filter search-box"
@@ -23,6 +23,24 @@
             data-article-page="{{ $paginator.PageNumber }}"
             data-article-limit="{{ $articleLimit }}"
           >
+            {{ $categories := slice }}
+            {{ range $pages }}
+              {{ with .Params.categories }}{{ $categories = $categories | append . }}{{ end }}
+            {{ end }}
+            <div class="posts-category-filter">
+              <label class="sr-only" for="posts-category-select">筛选文章分类</label>
+              <select id="posts-category-select" class="posts-category-entry" data-post-category>
+                <option value="">全部分类（{{ len $pages }}）</option>
+                {{ range sort (uniq (complement (slice "语言回声" "思考讨论" "女身优势" "狩猎经验" "结构辨析" "理论分野") $categories)) }}
+                  {{ $matches := where $pages "Params.categories" "intersect" (slice .) }}
+                  <option value="{{ . }}">{{ . }}（{{ len $matches }}）</option>
+                {{ end }}
+                {{ range $assigned := where site.Data.reading_categories "id" "in" (slice "casual" "feminist-thought" "womens-society" "herstory" "current-commentary") }}
+                  {{ $matches := where $pages "RelPermalink" "in" $assigned.articles }}
+                  <option value="{{ $assigned.name }}" data-article-paths="{{ delimit $assigned.articles " " }}">{{ $assigned.name }}（{{ len $matches }}）</option>
+                {{ end }}
+              </select>
+            </div>
             <label class="sr-only" for="post-filter-input">搜索文章</label>
             <div class="search-box__field">
               <img class="search-box__icon" src="{{ "/icons/search.svg" | relLangURL }}" alt="" aria-hidden="true">

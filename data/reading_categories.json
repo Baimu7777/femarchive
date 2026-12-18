@@ -1,0 +1,8 @@
+[
+  {"id": "casual", "name": "娴聊杂谈", "articles": ["/posts/261022/", "/posts/261016/", "/posts/261047/", "/posts/261042/", "/posts/261038/", "/posts/261037/", "/posts/261034/", "/posts/261003/", "/posts/261005/", "/posts/261045/", "/posts/261017/", "/posts/261015/", "/posts/261013/"]},
+  {"id": "feminist-thought", "name": "女思女论", "articles": ["/posts/261044/", "/posts/261036/", "/posts/261035/", "/posts/261032/", "/posts/261028/", "/posts/261018/", "/posts/261041/", "/posts/261033/", "/posts/261030/", "/posts/261012/", "/posts/261009/", "/posts/261008/", "/posts/261019/", "/posts/261011/", "/posts/261010/", "/posts/261043/", "/posts/261040/", "/posts/261039/"]},
+  {"id": "current-commentary", "name": "时姃短评", "articles": ["/posts/261020/", "/posts/261021/"]},
+  {"id": "current-events", "name": "时姃新闻", "articles": []},
+  {"id": "womens-society", "name": "妟谈女社", "articles": ["/posts/261033/", "/posts/261030/", "/posts/261024/", "/posts/261014/", "/posts/261007/", "/posts/261004/", "/posts/261002/", "/posts/261001/", "/posts/261046/"]},
+  {"id": "herstory", "name": "Herstory", "articles": ["/posts/261031/", "/posts/261029/", "/posts/261026/", "/posts/261025/", "/posts/261023/", "/posts/261027/", "/posts/261006/"]}
+]
