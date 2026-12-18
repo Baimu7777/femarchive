@@ -4,9 +4,9 @@ description: ""
 date: 2026-03-13T12:00:00+08:00
 draft: false
 ---
-本网站由[全女评阅组](https://www.douban.com/group/762437/)所有姊妹共同建设。
+本网站由[全女共议组](https://www.douban.com/group/762437/)所有姊妹共同建设。
 
-欢迎投稿或将文章搬运至本站存档。可发送至女阅组邮箱：[quannv.feedback@gmail.com](mailto:quannv.feedback@gmail.com)
+欢迎投稿或将文章搬运至本站存档。可发送至女议组邮箱：[quannv.feedback@gmail.com](mailto:quannv.feedback@gmail.com)
 
 若内容转自她处，请注明原作者与原文链接出处。
 
