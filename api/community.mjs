@@ -1,3 +1,19 @@
-import {configuredNotifications,webRequest,send,trustedAddress} from '../notifications/config.mjs';
+import {configuredNotifications, webRequest, send, trustedAddress, RequestSizeError} from '../notifications/config.mjs';
 import {createCommentBridge} from '../notifications/comments.mjs';
-export default async function handler(req,res){try{const config=configuredNotifications();if(!config)return send(res,new Response('{"errno":1,"errmsg":"通知评论接入尚未启用。"}',{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}}));return send(res,await createCommentBridge(config)(await webRequest(req),trustedAddress(req)));}catch{return send(res,new Response('{"errno":1,"errmsg":"发送暂时不可用。"}',{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}}));}}
+import {TOO_LARGE} from '../static/js/comment-limits.js';
+
+const error = (status, errmsg) => Response.json({errno:1, errmsg}, {
+  status, headers:{'cache-control':'no-store'},
+});
+
+export default async function handler(req, res) {
+  try {
+    const config = configuredNotifications();
+    if (!config) return send(res, error(503, '通知评论接入尚未启用。'));
+    const request = await webRequest(req);
+    return send(res, await createCommentBridge(config)(request, trustedAddress(req)));
+  } catch (err) {
+    if (err instanceof RequestSizeError) return send(res, error(413, TOO_LARGE));
+    return send(res, error(503, '发送暂时不可用。'));
+  }
+}

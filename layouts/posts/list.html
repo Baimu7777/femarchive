@@ -4,12 +4,13 @@
   {{ $paginator := .Paginate $pages $articleLimit }}
   <main class="archive-page archive-page--posts">
     <div class="shell archive-shell posts-layout">
-      <section class="archive-panel posts-main">
+      <section class="archive-panel publication-directory posts-main">
         <h1 class="interior-page-title">文章</h1>
         <a class="posts-category-entry posts-category-link" href="{{ "/categories/" | relLangURL }}">全部分类 <span aria-hidden="true">→</span></a>
         <section class="list-filter">
           <form
             class="local-filter search-box"
+            role="search"
             data-local-filter
             data-target="#postsGrid"
             data-empty="#postsEmpty"
@@ -23,34 +24,17 @@
             data-article-page="{{ $paginator.PageNumber }}"
             data-article-limit="{{ $articleLimit }}"
           >
-            {{ $categories := slice }}
-            {{ range $pages }}
-              {{ with .Params.categories }}{{ $categories = $categories | append . }}{{ end }}
-            {{ end }}
             <div class="posts-category-filter">
               <label class="sr-only" for="posts-category-select">筛选文章分类</label>
               <select id="posts-category-select" class="posts-category-entry" data-post-category>
                 <option value="">全部分类（{{ len $pages }}）</option>
-                {{ range sort (uniq (complement (slice "语言回声" "思考讨论" "女身优势" "狩猎经验" "结构辨析" "理论分野") $categories)) }}
-                  {{ $matches := where $pages "Params.categories" "intersect" (slice .) }}
-                  <option value="{{ . }}">{{ . }}（{{ len $matches }}）</option>
-                {{ end }}
-                {{ range $assigned := where site.Data.reading_categories "id" "in" (slice "casual" "feminist-thought" "womens-society" "herstory" "current-commentary") }}
-                  {{ $matches := where $pages "RelPermalink" "in" $assigned.articles }}
-                  <option value="{{ $assigned.name }}" data-article-paths="{{ delimit $assigned.articles " " }}">{{ $assigned.name }}（{{ len $matches }}）</option>
+                {{ range partial "reading-groups.html" $pages }}
+                  <option value="{{ .name }}">{{ .name }}（{{ len .pages }}）</option>
                 {{ end }}
               </select>
             </div>
             <label class="sr-only" for="post-filter-input">搜索文章</label>
-            <div class="search-box__field">
-              <img class="search-box__icon" src="{{ "/icons/search.svg" | relLangURL }}" alt="" aria-hidden="true">
-              <input id="post-filter-input" class="search-box__input" type="search" placeholder="搜索标题、摘要、标签" autocomplete="off">
-              <button class="search-box__clear" type="button" data-search-clear aria-label="清空搜索" title="清空搜索" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"/>
-                </svg>
-              </button>
-            </div>
+            {{ partial "archive-search-field.html" (dict "id" "post-filter-input" "placeholder" "搜索标题、摘要、分类、标签") }}
           </form>
         </section>
 

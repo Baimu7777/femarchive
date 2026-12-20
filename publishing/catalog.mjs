@@ -3,6 +3,11 @@
 // Confirmed publications extend tags and terms through their exact Git registries.
 export const catalog = {
   "categories": [
+    "娴聊杂谈",
+    "女思女论",
+    "时姃短评",
+    "妟谈女社",
+    "Herstory",
     "理论分野",
     "结构辨析",
     "语言回声",
@@ -78,13 +83,9 @@ export const catalog = {
     },
     {
       "articleId": "520e7078-c22b-448b-932b-b0793fd7a3a0",
-      "title": "6b4t",
+      "title": "10bt",
+      "aliases": ["6b4t"],
       "url": "/lexicon/520e7078-c22b-448b-932b-b0793fd7a3a0/"
-    },
-    {
-      "articleId": "54871aa8-8640-4373-8649-129fb7750686",
-      "title": "14bt",
-      "url": "/lexicon/54871aa8-8640-4373-8649-129fb7750686/"
     },
     {
       "articleId": "5dceb7b0-d636-4f74-930c-503a0bfbd198",

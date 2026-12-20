@@ -87,6 +87,7 @@
 
                 <div class="allsis-row__actions">
                   <a class="action-pill action-pill--solid allsis-row__link" href="{{ .localUrl }}">进入存档</a>
+                  <a class="allsis-download" href="{{ "downloads/" | relLangURL }}?page={{ .localUrl | urlquery }}">{{ partial "download-icon.html" . }}下载存档</a>
                 </div>
               </article>
             {{ else }}

@@ -6,7 +6,7 @@ import { catalog, request, gitService } from './helpers.mjs';
 import { catalog as siteCatalog } from '../publishing/catalog.mjs';
 
 const environment = {
-  WEBSITE_PUBLISHING_ENABLED: 'true',
+  WEBSITE_PUBLISHING_ENABLED: 'true', WEBSITE_PUBLISHING_FORUM_ORIGINS: 'https://deny.example',
   WEBSITE_PUBLISHING_TOKEN: 'synthetic-service-token-0123456789abcdef',
   WEBSITE_GITHUB_TOKEN: 'synthetic', WEBSITE_GITHUB_OWNER: 'site-owner',
   WEBSITE_GITHUB_REPO: 'site-repo', WEBSITE_GITHUB_BRANCH: 'main',
@@ -36,7 +36,7 @@ test('direct receiver fails closed for invalid tokens before repository or recei
   let calls = 0;
   const unavailable = new Proxy({}, { get() { calls++; throw new Error('synthetic storage forbidden'); } });
   for (const [index, token] of invalid.entries()) {
-    const handler = createReceiver({ token, catalog, repository: unavailable, receipts: unavailable });
+    const handler = createReceiver({ token, forumOrigins: ['https://deny.example'], catalog, repository: unavailable, receipts: unavailable });
     assert.equal((await handler(request('catalog'))).status, 503, `invalid case ${index}`);
   }
   assert.equal(calls, 0);
@@ -48,5 +48,14 @@ test('service token bounds accept 32 and 256 URL-safe characters with valid auth
     const response = await handler(request('catalog', undefined, undefined, { authorization: `Bearer ${token}` }));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { categories: siteCatalog.categories, sharedTags: siteCatalog.sharedTags });
+  }
+});
+
+test('direct receiver also refuses a missing or empty list of private origins', async () => {
+  const token=environment.WEBSITE_PUBLISHING_TOKEN;
+  for(const forumOrigins of [undefined, [], [''], [environment.WEBSITE_PUBLIC_ORIGIN]]){
+    const receive=createReceiver({token,catalog,repository:{publicOrigin:environment.WEBSITE_PUBLIC_ORIGIN},receipts:{},forumOrigins});
+    const response=await receive(request('catalog',undefined,undefined,{authorization:'Bearer wrong'}));
+    assert.equal(response.status,503);
   }
 });

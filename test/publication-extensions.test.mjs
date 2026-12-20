@@ -12,7 +12,7 @@ const registryPath = 'data/website-publication-tags.json';
 function setup(sharedTags = []) {
   const remote = gitService({ slugs: true }), objects = memoryObjects(), receipts = createReceipts(objects);
   const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
-  const receive = () => createReceiver({ token, repository, receipts, catalog: { ...catalog, sharedTags } });
+  const receive = () => createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog: { ...catalog, sharedTags } });
   return { remote, objects, repository, receipts, receive: receive(), freshReceiver: receive };
 }
 const publish = (s, value, key) => s.receive(request('publish', value, key));
@@ -228,7 +228,7 @@ test('administrator imports adopt only the exact legacy lexicon revision and nev
   const s = setup(), id = randomUUID(), path = `content/lexicon/${id}.md`;
   s.remote.edit(path, '---\ntitle: Imported\ntags: [旧站标签]\n---\nLegacy body\n');
   const revision = s.remote.files().get(path).sha;
-  const receive = createReceiver({ token, repository: s.repository, receipts: s.receipts, catalog, importedArticles: { [id]: revision } });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository: s.repository, receipts: s.receipts, catalog, importedArticles: { [id]: revision } });
   assert.equal((await receive(request(`article&articleId=${id}&section=posts`))).status, 404);
   const article = await receive(request(`article&articleId=${id}`)); assert.equal(article.status, 200);
   assert.deepEqual((await article.json()).tags, ['旧站标签']);

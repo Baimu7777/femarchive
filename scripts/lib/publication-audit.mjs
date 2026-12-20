@@ -1,4 +1,4 @@
-// Local developer audit only. Never import this module from an API entry.
+// Local and build-time audit only. Never import this module from an API entry.
 // Ported from the reviewed publication auditor; no private denylist is embedded.
 import { isUtf8 } from "node:buffer";
 import { spawn } from "node:child_process";
@@ -6,7 +6,7 @@ import { constants } from "node:fs";
 import { lstat, open, opendir } from "node:fs/promises";
 import { join, parse, resolve, sep } from "node:path";
 import { inflateSync } from "node:zlib";
-import sanitizeHtml from "sanitize-html";
+import sanitizeHtml from "../../publishing/vendor/sanitize-html.cjs";
 import { Marked } from "marked";
 const defaults = {
     maxFiles: 20_000, maxObjects: 20_000, maxFileBytes: 8 * 1024 * 1024,
@@ -564,20 +564,19 @@ function runGit(root, args, limits, input) {
  */
 export async function auditPublication(options) {
     const invalid = () => ({ checked: 0, findings: [{ rule: "INVALID_INPUT", path: "." }], complete: false });
-    if (!options || typeof options.forbiddenFile !== "string" || !options.forbiddenFile ||
+    if (!options || (options.forbiddenValues === undefined && (typeof options.forbiddenFile !== "string" || !options.forbiddenFile)) ||
         Number(typeof options.directory === "string" && !!options.directory) + Number(typeof options.git === "string" && !!options.git) !== 1)
         return invalid();
     const limits = { ...defaults, ...options.limits };
     if (Object.entries(limits).some(([key, value]) => !(key in defaults) || !Number.isSafeInteger(value) || value < (key === "maxDepth" ? 0 : 1)) || limits.maxDecodeCharsMultiplier > 1024)
         return invalid();
-    let values;
-    try {
-        await requirePlainPath(options.forbiddenFile);
-        values = JSON.parse((await readRegularFile(options.forbiddenFile, 1024 * 1024)).toString("utf8"));
-    }
-    catch {
-        return invalid();
-    }
+    let values = options.forbiddenValues;
+    if (values === undefined) {
+        try {
+            await requirePlainPath(options.forbiddenFile);
+            values = JSON.parse((await readRegularFile(options.forbiddenFile, 1024 * 1024)).toString("utf8"));
+        } catch { return invalid(); }
+    } else if (options.forbiddenFile !== undefined) return invalid();
     if (!Array.isArray(values) || !values.length || values.length > 1024 ||
         values.some((value) => typeof value !== "string" || !value.trim() || value.length > 4096))
         return invalid();

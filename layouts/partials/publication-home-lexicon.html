@@ -1,17 +1,15 @@
 {{ $events := where . "Params.event" true }}
 {{ $concepts := complement $events . }}
+<div class="publication-lexicon-columns">
 {{ with sort $concepts "Lastmod" "desc" }}
 <section class="publication-lexicon-concepts" aria-label="立场与观点">
   <h3>立场与观点</h3>
   <dl data-publication-activity="3">
-    {{ range $index, $_ := . }}
+    {{ range $index, $entry := . }}
       <div data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}"{{ if ge $index 3 }} hidden{{ end }}>
-        <dt><a href="{{ .RelPermalink }}">{{ .Title }}</a></dt>
+        <dt><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with index (dict "positive" "女权立场" "negative" "反女权立场") (.Params.polarity | default "") }} <span class="lexicon-mark lexicon-mark--{{ $entry.Params.polarity }}" aria-label="{{ . }}" title="{{ . }}">{{ if eq $entry.Params.polarity "positive" }}＋{{ else }}－{{ end }}</span>{{ end }}</dt>
         <dd>
-          {{ with index (dict "positive" "女权立场" "negative" "反女权立场") (.Params.polarity | default "") }}
-            <span class="publication-meta">{{ . }}</span>
-          {{ end }}
-          {{ with partial "preview-text.html" (dict "page" . "limit" 66) }}
+          {{ with partial "preview-text.html" (dict "page" . "limit" 52) }}
             <p class="publication-excerpt">{{ replaceRE "^([^。！？]+[。！？]).*$" "$1" . }}</p>
           {{ end }}
         </dd>
@@ -26,14 +24,15 @@
   <ul data-publication-activity="3">
     {{ range $index, $_ := . }}
       <li data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}"{{ if ge $index 3 }} hidden{{ end }}>
-        <h4><a href="{{ .RelPermalink }}">{{ .Title }}</a></h4>
+        <h4><a href="{{ .RelPermalink }}">{{ .Title }}</a> {{ partial "lexicon-event-mark.html" . }}</h4>
         {{ $intro := partial "preview-text.html" (dict "page" . "limit" 92) }}
         {{ with findRE `(?:18|19|20)[0-9]{2}年(?:[0-9]{1,2}月(?:[0-9]{1,2}日)?)?` $intro 1 }}
           <p class="publication-meta">{{ index . 0 }}</p>
         {{ end }}
-        {{ with $intro }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
+        {{ with partial "preview-text.html" (dict "page" . "limit" 58) }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
       </li>
     {{ end }}
   </ul>
 </section>
 {{ end }}
+</div>

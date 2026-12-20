@@ -58,8 +58,9 @@
       <span class="waline-pageview-count" data-path="${escapeHtml(path)}">0</span>
     </span>`;
 
+  const categoriesFor = item => item.readingCategories || item.categories || [];
   const buildChipRow = (item) => {
-    const categoryChips = (item.categories || [])
+    const categoryChips = categoriesFor(item)
       .slice(0, 2)
       .map((tag) => `<span class="chip chip--category">${escapeHtml(tag)}</span>`);
 
@@ -167,7 +168,7 @@
     found = data.filter(item => {
       if (!matchesScope(item)) return false;
       const haystack = [item.title, item.description, item.summary, item.content, item.author,
-        ...(item.aliases || []), ...(item.categories || []), ...(item.tags || [])]
+        ...(item.aliases || []), ...categoriesFor(item), ...(item.tags || [])]
         .join(' ').normalize('NFKC').toLowerCase();
       return words.every(word => haystack.includes(word));
     });

@@ -1,0 +1,19 @@
+{{- /* One list per public category, in the same order as the supplied pages. */ -}}
+{{- $byName := newScratch -}}
+{{- $names := slice -}}
+{{- range . -}}
+  {{- $page := . -}}
+  {{- range partial "reading-categories.html" $page -}}
+    {{- $names = $names | append . -}}
+    {{- $byName.Add . (slice $page) -}}
+  {{- end -}}
+{{- end -}}
+{{- $groups := slice -}}
+{{- range site.Data.reading_categories -}}
+  {{- $groups = $groups | append (dict "name" .name "id" .id "pages" ($byName.Get .name | default (slice))) -}}
+  {{- $names = complement (slice .name) $names -}}
+{{- end -}}
+{{- range sort (uniq $names) -}}
+  {{- $groups = $groups | append (dict "name" . "id" (urlize .) "pages" ($byName.Get .)) -}}
+{{- end -}}
+{{- return $groups -}}

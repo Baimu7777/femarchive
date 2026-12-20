@@ -65,3 +65,6 @@ hugo --gc --cleanDestinationDir --baseURL "${WEBSITE_PUBLIC_ORIGIN:-https://${VE
 
 # Share byte-identical archived images and ship the compressed full font.
 node scripts/optimize-deployment.mjs public
+
+# Check the final bytes, including generated feeds and static files.
+node scripts/audit-publication.mjs --directory public --deployment --large-repository

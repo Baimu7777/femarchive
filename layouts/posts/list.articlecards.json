@@ -7,6 +7,7 @@
   {{- $cards = $cards | append (dict
     "url" .RelPermalink
     "commentPath" $path
+    "readingCategories" (partial "reading-categories.html" .)
     "updatedAt" (mul .Lastmod.Unix 1000)
     "pinned" (or .Params.pinned false)
     "html" (partial "card.html" (dict "page" . "compact" true))) -}}

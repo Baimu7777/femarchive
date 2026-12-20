@@ -2,7 +2,8 @@
 // news items written by hand before the forum could publish, so a forum post
 // marked 已搬贴 can be connected to its archive copy and updated in place.
 //
-//   node scripts/register-legacy-posts.mjs          rewrite the registry
+//   node scripts/register-legacy-posts.mjs          rewrite the article registry
+//   node scripts/register-legacy-posts.mjs --include-lexicon  also refresh reviewed lexicon revisions
 //   node scripts/register-legacy-posts.mjs --check  fail if it is out of date
 //
 // Each entry pins the committed Git blob of its file (`git ls-tree HEAD`, never
@@ -14,6 +15,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import { importedArticles } from '../publishing/imported-articles.mjs';
+import { articlePath } from '../publishing/lib/errors.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const target = fileURLToPath(new URL('../publishing/existing-posts.mjs', import.meta.url));
@@ -65,14 +68,26 @@ export const validExistingPostPath = value => typeof value === 'string'
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const next = registrySource(legacyEntries());
+  const entries = legacyEntries();
+  const next = registrySource(entries);
+  // Refresh only the explicitly reviewed lexicon IDs. Never auto-adopt
+  // every file under content/lexicon, including receiver-managed pages.
+  const lexiconTarget = fileURLToPath(new URL('../publishing/imported-articles.mjs', import.meta.url));
+  const lexicon = Object.fromEntries(Object.keys(importedArticles).map(id =>
+    [id, git(['rev-parse', '--verify', 'HEAD:' + articlePath(id)]).trim()]));
+  const nextLexicon = '// Public article identifiers and reviewed Git blob hashes only.\nexport const importedArticles = ' + JSON.stringify(lexicon, null, 2) + ';\n';
   if (process.argv.includes('--check')) {
+    if (readFileSync(lexiconTarget, 'utf8').replace(/\r\n/g, '\n') !== nextLexicon) {
+      console.error('The reviewed lexicon registry is out of date.');
+      process.exitCode = 1;
+    }
     if (readFileSync(target, 'utf8').replace(/\r\n/g, '\n') !== next) {
       console.error('publishing/existing-posts.mjs is out of date: run node scripts/register-legacy-posts.mjs and commit it.');
       process.exit(1);
     }
   } else {
     writeFileSync(target, next);
-    console.log(`Registered ${Object.keys(legacyEntries()).length} legacy articles and news items.`);
+    if (process.argv.includes('--include-lexicon')) writeFileSync(lexiconTarget, nextLexicon);
+    console.log(`Registered ${Object.keys(entries).length} legacy articles and news items.`);
   }
 }

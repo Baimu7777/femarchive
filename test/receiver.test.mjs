@@ -14,7 +14,7 @@ function setup() {
   const remote = gitService(), objects = memoryObjects();
   const repository = modules[1].createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
   const receipts = modules[2].createReceipts(objects);
-  return { remote, objects, repository, receipts, receive: modules[0].createReceiver({ token, repository, receipts, catalog }) };
+  return { remote, objects, repository, receipts, receive: modules[0].createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog }) };
 }
 const publish = (s, value = fixture(), key) => s.receive(request('publish', value, key));
 const webp = () => sharp({ create: { width: 2, height: 2, channels: 3, background: '#884422' } }).withMetadata().webp().toBuffer();
@@ -137,7 +137,7 @@ url:`));
   assert.equal(yaml.load(s.remote.text(path).split('---')[1]).polarity, 'unmarked');
 });
 
-check('updates preserve raw YAML except title and require the current blob SHA', async () => {
+check('body updates preserve website YAML, advance lastmod and require the current blob SHA', async () => {
   const s = setup(); const original = await (await publish(s)).json(); const path = articlePath(original.articleId);
   const front = '# website comment\ntitle: "Original" # title comment\ncategories: [理论分野]\ntags: [website-tag]\nslug: custom-slug\nurl: /custom-url/\ndate: 2020-01-01\nauthor: Site Editor\ncustom:\n  nested: true\n';
   s.remote.edit(path, `---\n${front}---\nOld website body\n`);
@@ -146,7 +146,9 @@ check('updates preserve raw YAML except title and require the current blob SHA',
   assert.equal((await publish(s, { ...fixture(), articleId: original.articleId, expectedRevision: original.revision })).status, 409);
   const update = await publish(s, { ...fixture(), title: 'New title', articleId: original.articleId, expectedRevision: current.revision }); assert.equal(update.status, 200);
   const updated = s.remote.text(path), raw = updated.split('---\n')[1];
-  assert.equal(raw.replace(/^title:.*\n/m, ''), front.replace(/^title:.*\n/m, ''));
+  const stamp = yaml.load(raw).lastmod;
+  assert.equal(new Date(stamp).toISOString(), stamp);
+  assert.equal(raw.replace(/^lastmod:.*\n/m, '').replace(/^title:.*\n/m, ''), front.replace(/^title:.*\n/m, ''));
   assert.equal(yaml.load(raw).title, 'New title'); assert.match(updated, /公开内容/); assert.doesNotMatch(updated, /Old website body/);
 });
 
@@ -210,7 +212,7 @@ check('private request keys and receipt UUIDs, including encodings, cannot enter
     const key = randomUUID(), value = encode(isReceipt ? uploaded.receipt : key);
     const dto = { ...fixture(), assets: [uploaded.receipt], [field]: ['comments', 'tags', 'categories'].includes(field) ? [value] : value };
     // Allowlist membership must not mask the privacy check for taxonomies.
-    const receive = modules[0].createReceiver({ token, repository: s.repository, receipts: s.receipts, catalog: { categories: [...catalog.categories, value], sharedTags: [value] } });
+    const receive = modules[0].createReceiver({ token, forumOrigins: ['https://deny.example'], repository: s.repository, receipts: s.receipts, catalog: { categories: [...catalog.categories, value], sharedTags: [value] } });
     const response = await receive(request('publish', dto, key));
     assert.equal(response.status, 400, `${field} ${isReceipt ? 'receipt' : 'request-key'} encoding`);
     assert.ok(!(await response.text()).includes(isReceipt ? uploaded.receipt : key));

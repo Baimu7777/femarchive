@@ -63,7 +63,7 @@ function setup(intercept) {
   const remote = branches();
   const fetch = (url, options) => intercept?.(url, options) ?? remote.fetch(url, options);
   const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', stagingBranch: 'publishing', publicOrigin: 'https://website.example', fetch });
-  const receive = createReceiver({ token, catalog, repository, receipts: createReceipts(memoryObjects()) });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], catalog, repository, receipts: createReceipts(memoryObjects()) });
   return { remote, receive };
 }
 const publish = (s, value) => s.receive(request('publish', value, randomUUID()));

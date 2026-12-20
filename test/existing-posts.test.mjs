@@ -13,7 +13,7 @@ function setup() {
   const remote = gitService({ slugs: true }); remote.edit(path, source);
   const importedPosts = { [id]: { path, title: '字词整理', revision: remote.files().get(path).sha } };
   const repository = createGitHubRepository({ token: 'test', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: [path], fetch: remote.fetch });
-  const receive = createReceiver({ token, repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
   return { remote, receive };
 }
 test('lists and resumes only the approved original website article, preserving its URL and design', async () => {

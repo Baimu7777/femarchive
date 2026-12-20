@@ -1,23 +1,13 @@
 {{- $pages := .pages -}}
-{{- $categories := slice -}}
-{{- range $pages -}}
-  {{- with .Params.categories }}{{ $categories = $categories | append . }}{{ end -}}
-{{- end -}}
-{{- $filters := slice (dict "name" "全部" "pages" $pages "limit" .limit) -}}
-{{- $mergedCategories := slice "语言回声" "思考讨论" "女身优势" "狩猎经验" "结构辨析" "理论分野" -}}
-{{- range (sort (uniq (complement $mergedCategories $categories))) -}}
-  {{- $matches := where $pages "Params.categories" "intersect" (slice .) -}}
-  {{- $filters = $filters | append (dict "name" . "pages" $matches) -}}
-{{- end -}}
-{{- range $assigned := where site.Data.reading_categories "id" "in" (slice "casual" "feminist-thought" "womens-society" "herstory" "current-commentary") -}}
-{{- $matches := where $pages "RelPermalink" "in" $assigned.articles -}}
-{{- $filters = $filters | append (dict "name" $assigned.name "pages" $matches) -}}
+{{- $filters := slice (dict "name" "全部" "pages" $pages) -}}
+{{- range partial "reading-groups.html" $pages -}}
+  {{- $filters = $filters | append . -}}
 {{- end -}}
 <div data-home-posts>
   {{ if gt (len $filters) 1 }}
     <div class="publication-post-filters" role="group" aria-label="筛选文章分类" hidden>
       {{ range $index, $filter := $filters }}
-        <button type="button" aria-controls="home-posts-{{ $index }}" aria-pressed="{{ eq $index 0 }}">
+        <button type="button" value="{{ if $index }}{{ $filter.name }}{{ end }}" aria-controls="home-posts-{{ $index }}" aria-pressed="{{ eq $index 0 }}">
           {{ $filter.name }}
         </button>
       {{ end }}
@@ -26,9 +16,9 @@
   {{ range $index, $filter := $filters }}
     <div id="home-posts-{{ $index }}" aria-label="{{ $filter.name }}文章" role="region"{{ if ne $index 0 }} hidden{{ end }}>
       {{ with $filter.pages }}
-        <ul class="publication-catalog-list" data-publication-activity="{{ $filter.limit | default 0 }}">
+        <ul class="publication-catalog-list" data-publication-activity="{{ $.limit }}">
           {{ range $position, $page := . }}
-            <li data-updated-at="{{ $page.Lastmod.UnixMilli }}" data-comment-path="{{ $page.Params.comment_path | default $page.RelPermalink }}"{{ if and $filter.limit (ge $position $filter.limit) }} hidden{{ end }}>
+            <li data-updated-at="{{ $page.Lastmod.UnixMilli }}" data-comment-path="{{ $page.Params.comment_path | default $page.RelPermalink }}"{{ if ge $position $.limit }} hidden{{ end }}>
               {{ with $page }}
               <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
               {{ partial "publication-home-meta.html" (dict "page" .) }}

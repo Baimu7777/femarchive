@@ -1,0 +1,22 @@
+{{/* Change this stable key when publishing a new announcement. */}}
+<dialog class="release-notice" data-release="library-downloads-v1" aria-labelledby="release-heading">
+  <form method="dialog">
+    <header>
+      <h2 id="release-heading" tabindex="-1" autofocus>本次更新</h2>
+      <button type="submit" aria-label="关闭更新说明">×</button>
+    </header>
+    <dl>
+      <dt>文库下载</dt>
+      <dd>跨栏目勾选图文，打包离线阅读。公开评论可选。</dd>
+      <dt>新版首页与分区</dt>
+      <dd>首页新增轮换选读，各分区均可搜索。</dd>
+      <dt>组内讨论存档</dt>
+      <dd>从「组内事务」查看已公开的讨论。</dd>
+      <dt>评论与图片</dt>
+      <dd>新增字数、图片限制和提交失败提示。</dd>
+    </dl>
+    <footer><a href="{{ "downloads/" | relLangURL }}">前往文库下载 <span aria-hidden="true">→</span></a>
+      <button class="library-action" type="submit">知道了</button></footer>
+  </form>
+</dialog>
+<script type="module" src="{{ "js/release-notice.js" | relURL }}?v={{ readFile "static/js/release-notice.js" | md5 }}"></script>

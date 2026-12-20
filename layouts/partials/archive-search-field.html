@@ -1,0 +1,9 @@
+<div class="search-box__field">
+  <img class="search-box__icon" src="{{ "/icons/search.svg" | relLangURL }}" alt="" aria-hidden="true">
+  <input id="{{ .id }}" class="search-box__input" type="search" placeholder="{{ .placeholder }}" autocomplete="off">
+  <button class="search-box__clear" type="button" data-search-clear{{ if .lexicon }} data-lexicon-search-clear{{ end }} aria-label="清空搜索" title="清空搜索" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"/>
+    </svg>
+  </button>
+</div>

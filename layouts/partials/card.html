@@ -1,9 +1,13 @@
 {{- $page := .page -}}
+{{- $news := .news | default false -}}
 {{- $categories := default (slice) $page.Params.categories -}}
 {{- $tags := default (slice) $page.Params.tags -}}
 {{- $authorRaw := $page.Params.author | default site.Params.author.name | default "" -}}
 {{- $authorText := replaceRE `^\[([^\]]+)\]\(([^)]+)\)$` `$1` $authorRaw -}}
 <article class="archive-card{{ with .class }} {{ . }}{{ end }}" data-filter-item{{ if not .compact }} data-filter-text="{{ printf "%s %s %s %s %s" $page.Title ($page.Description | default "") (delimit $categories " ") (delimit $tags " ") (partial "preview-text.html" (dict "page" $page "limit" 10000)) | plainify | htmlEscape }}"{{ end }}>
+  {{ if $news }}
+    <div class="news-row__date" aria-hidden="true"><span>{{ $page.Date.Format "2006" }}</span><strong>{{ $page.Date.Format "01.02" }}</strong></div>
+  {{ end }}
   <a class="archive-card__inner" href="{{ $page.RelPermalink }}" aria-label="阅读：{{ $page.Title }}">
     <div class="archive-card__head">
       <div class="archive-card__meta">
@@ -11,16 +15,17 @@
         <span>
           {{ $page.Date.Format "2006.01.02" }}
           {{ if and (eq $page.Section "posts") (isset $page.Params "lastmod") ($page.Lastmod.After $page.Date) }}
-            <strong data-update-path="{{ $page.RelPermalink }}" data-update-version="{{ $page.Lastmod.Unix }}" title="正文更新于 {{ $page.Lastmod.Format "2006.01.02" }}">正文更新</strong>
+            <strong hidden data-update-path="{{ $page.RelPermalink }}" data-update-version="{{ $page.Lastmod.Unix }}" title="正文更新于 {{ $page.Lastmod.Format "2006.01.02" }}">正文更新</strong>
           {{ end }}
         </span>
       </div>
     </div>
 
     <h3 class="archive-card__title">{{ $page.Title }}{{ if eq $page.Section "posts" }}<span class="post-new-label" data-new-post-path="{{ $page.RelPermalink }}" data-published-at="{{ $page.Date.Unix }}" hidden>新帖</span>{{ end }}</h3>
-    {{ with $tags }}
+    {{ if or $tags (and $news $categories) }}
       <div class="archive-chip-row archive-card__tags">
-        {{ range first 3 . }}<span class="chip chip--tag">#{{ . }}</span>{{ end }}
+        {{ if $news }}{{ range first 2 $categories }}<span class="chip chip--category">{{ . }}</span>{{ end }}{{ end }}
+        {{ range $tags }}<span class="chip chip--tag">#{{ . }}</span>{{ end }}
       </div>
     {{ end }}
     <p class="archive-card__summary">{{ partial "preview-text.html" (dict "page" $page "limit" 110) }}</p>
@@ -31,7 +36,7 @@
           <svg class="card-comment-count__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M5 6.75A2.75 2.75 0 0 1 7.75 4h8.5A2.75 2.75 0 0 1 19 6.75v5.5A2.75 2.75 0 0 1 16.25 15H11.7l-3.78 3.2c-.72.61-1.82.1-1.82-.85V15.9A2.75 2.75 0 0 1 5 13.25z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"/>
           </svg>
-          <span class="waline-comment-count" data-path="{{ $page.Params.comment_path | default $page.RelPermalink }}">0</span>
+          <span class="waline-comment-count"{{ if $news }} data-article-url="{{ $page.RelPermalink }}"{{ end }} data-path="{{ $page.Params.comment_path | default $page.RelPermalink }}">0</span>
         </span>
         {{ if site.Params.comments.pageview }}
         <span class="card-pageview-count" aria-label="浏览量">

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import yaml from 'js-yaml';
 import { createReceiver } from '../publishing/lib/receiver.mjs';
@@ -13,7 +14,7 @@ const baselineId = '5142a97e-735c-4a14-8b3c-0baa73afdfaf';
 function setup(terms = []) {
   const remote = gitService({ slugs: true }), objects = memoryObjects(), receipts = createReceipts(objects);
   const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
-  const fresh = () => createReceiver({ token, repository, receipts, catalog: { ...catalog, terms } });
+  const fresh = () => createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog: { ...catalog, terms } });
   return { remote, objects, receipts, repository, receive: fresh(), fresh };
 }
 const publish = (s, value, key) => s.receive(request('publish', value, key));
@@ -290,8 +291,8 @@ test('malformed term registries fail closed and only the exact data path is writ
 
 test('the shipped baseline contains the current published lexicon titles and public paths', async () => {
   const { catalog: shipped } = await import('../publishing/catalog.mjs');
-  assert.equal(shipped.terms?.length, 19);
-  assert.deepEqual(shipped.terms.map(term => term.title).sort(), ['屌', '姃友', '三争三反', '朔体', '6b4t', '14bt', '爱女', '卵腺', 'moonlight', '33F（争反准则）', '女本位', '中国 #MeToo 运动', '弦子诉朱军性骚扰案', '乌衣事件', '丰县生育八孩女子事件', '西安地铁男保安拖拽乘客事件', '占领男厕所行动', '女权五姐妹', '姐妹战疫安心行动'].sort());
+  assert.equal(shipped.terms?.length, 18);
+  assert.deepEqual(shipped.terms.map(term => term.title).sort(), ['屌', '姃友', '三争三反', '朔体', '10bt', '爱女', '卵腺', 'moonlight', '33F（争反准则）', '女本位', '中国 #MeToo 运动', '弦子诉朱军性骚扰案', '乌衣事件', '丰县生育八孩女子事件', '西安地铁男保安拖拽乘客事件', '占领男厕所行动', '女权五姐妹', '姐妹战疫安心行动'].sort());
   const s = setup(shipped.terms), response = await s.receive(request('terms'));
   assert.equal(response.status, 200);
   const result = await response.json();
@@ -318,5 +319,30 @@ test('term registry responses and later lexicon commits refuse encoded earlier p
     assert.equal((await s.receive(request('terms'))).status, 400);
     assert.equal((await publish(s, fixture())).status, 400);
     assert.equal(s.remote.head, head);
+  }
+});
+
+test('10bt is the canonical name and 6b4t still resolves to the same entry', async () => {
+  const id = '520e7078-c22b-448b-932b-b0793fd7a3a0';
+  const path = '/lexicon/' + id + '/';
+  const { catalog: shipped } = await import('../publishing/catalog.mjs');
+  const saved = JSON.parse(await readFile(new URL('../' + registryPath, import.meta.url), 'utf8'));
+  const source = await readFile(new URL('../content/lexicon/' + id + '.md', import.meta.url), 'utf8');
+  for (const record of [metadata(source), ...[saved, shipped.terms].map(entries => entries.find(t => t.articleId === id))]) {
+    assert.equal(record.title, '10bt');
+    assert.deepEqual(record.aliases, ['6b4t']);
+    assert.equal(new URL(record.url, 'https://example.test').pathname, path);
+  }
+});
+
+test('the hidden lexicon entry keeps its source but is absent from both publication catalogs', async () => {
+  const id = '54871aa8-8640-4373-8649-129fb7750686';
+  const { catalog: shipped } = await import('../publishing/catalog.mjs');
+  const registry = JSON.parse(await readFile(new URL('../' + registryPath, import.meta.url), 'utf8'));
+  const source = await readFile(new URL('../content/lexicon/' + id + '.md', import.meta.url), 'utf8');
+  assert.equal(metadata(source).draft, true);
+  assert.equal(metadata(source).title, '14bt');
+  for (const terms of [registry, shipped.terms]) {
+    assert.ok(!terms.some(term => term.articleId === id || term.title === '14bt'));
   }
 });

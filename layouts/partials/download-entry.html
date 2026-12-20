@@ -1,0 +1,3 @@
+{{- if in (slice "posts" "news" "figures" "lexicon" "group-affairs" "allsis") .Section -}}
+<p class="download-entry"><a href="{{ "downloads/" | relLangURL }}?page={{ .RelPermalink | urlquery }}">{{ partial "download-icon.html" . }}{{ if eq .Section "lexicon" }}下载本词条{{ else if eq .Section "posts" }}下载此文{{ else }}下载本页{{ end }}</a></p>
+{{- end -}}

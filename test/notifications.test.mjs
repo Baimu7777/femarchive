@@ -15,7 +15,7 @@ test('storage failure returns unavailable not empty inbox',async()=>{const f=fix
 test('unsafe paths rejected',async()=>{const f=fixture(),c=await session(f.service);for(const path of ['//evil.test/','/posts/a/?token=bad','/admin/','/posts/../private/'])await assert.rejects(()=>f.service.bind(c,{id:'1',path}))});
 test('read-through does not mark arrivals after displayed upper bound',async()=>{const f=fixture(),cookie=await session(f.service);await f.service.bind(cookie,{id:'p',path:'/posts/261041/'});const e=n=>({id:'event'+n,commentId:'reply'+n,parentId:'p',path:'/posts/261041/',text:'合成消息'});await event(f,e(1));const before=await(await f.service(req(cookie))).json();await event(f,e(2));await f.service(req(cookie,'PATCH',{through:before.through}));const after=await(await f.service(req(cookie))).json();assert.equal(after.unread,1);assert.equal(after.items[0].read,false)});
 test('validly signed old events are still rejected',async()=>{const f=fixture(),time=String(Date.now()-600000),payload={id:'old'};const r=await f.service(new Request(origin+'/api/notifications?operation=event',{method:'POST',headers:{'x-notification-time':time,'x-notification-signature':signEvent(eventSecret,time,payload)},body:JSON.stringify(payload)}));assert.equal(r.status,401)});
-test('parallel duplicate events yield a single inbox message',async()=>{const f=fixture(),cookie=await session(f.service);await f.service.bind(cookie,{id:'p',path:'/feedback/posts/261041/'});const payload={id:'reply-one',commentId:'r',parentId:'p',path:'/feedback/posts/261041/',text:'合成申报回应'};const results=await Promise.all([event(f,payload),event(f,payload),event(f,payload)]);assert.ok(results.every(r=>r.status===200));const box=await(await f.service(req(cookie))).json();assert.equal(box.items.length,1);assert.equal(box.items[0].kind,'report-reply');assert.equal(box.items[0].href,'/#feedback')});
+test('parallel duplicate events yield a single inbox message',async()=>{const f=fixture(),cookie=await session(f.service);await f.service.bind(cookie,{id:'p',path:'/feedback/posts/261041/'});const payload={id:'reply-one',commentId:'r',parentId:'p',path:'/feedback/posts/261041/',text:'合成申报回应'};const results=await Promise.all([event(f,payload),event(f,payload),event(f,payload)]);assert.ok(results.every(r=>r.status===200));const box=await(await f.service(req(cookie))).json();assert.equal(box.items.length,1);assert.equal(box.items[0].kind,'report-reply');assert.equal(box.items[0].href,'/#report-'+encodeURIComponent(JSON.stringify(['/posts/261041/','r'])))});
 test('event for different parent path cannot route a message',async()=>{const f=fixture(),cookie=await session(f.service);await f.service.bind(cookie,{id:'p',path:'/posts/261041/'});await event(f,{id:'wrong-path',commentId:'r',parentId:'p',path:'/news/262007/',text:'合成'});assert.equal((await(await f.service(req(cookie))).json()).unread,0)});
 
 test('one address is issued a bounded number of identities and figure pages are valid comment paths',async()=>{
@@ -70,4 +70,23 @@ test('report editing requires the original browser and exact report path', async
   assert.equal(edited.status,200);
   assert.equal(calls,1);
   assert.deepEqual(await edited.json(),{errno:0});
+});
+
+test('reply binding and approved callback can arrive in either order without self notices', async () => {
+  for (const order of ['event', 'bind', 'race']) {
+    const f=fixture(), cookie=await session(f.service), other=await session(f.service), path='/posts/261041/';
+    await f.service.bind(cookie,{id:'10',path});
+    for (const [id,author] of [['20',cookie],['30',other]]) {
+      const send=()=>event(f,{id:'reply-'+id,commentId:id,parentId:'10',path,text:'回复'});
+      const bind=()=>f.service.bind(author,{id,path});
+      if(order==='event'){await send();await bind();}
+      if(order==='bind'){await bind();await send();}
+      if(order==='race')await Promise.all([bind(),send()]);
+      await send();
+      const box=await (await f.service(req(cookie))).json();
+      assert.equal(box.unread,author===cookie?0:1,order);
+      assert.equal(box.items.length,box.unread);
+      assert.ok(box.items.every(item=>!('childKey' in item)));
+    }
+  }
 });

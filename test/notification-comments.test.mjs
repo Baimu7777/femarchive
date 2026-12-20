@@ -21,3 +21,19 @@ test('one address is limited before the comment service is contacted, whatever i
   // Without a vouched-for address (tests, other hosts) the bridge behaves as before.
   assert.equal((await bridge(request())).status,200);
 });
+
+test('public group archive replies use the same binding and notification path as articles',async()=>{
+  const {safeNoticeURL}=await import('../static/js/notification-state.js');
+  const {validPath}=await import('../notifications/service.mjs');
+  const {bridge,calls}=fixture(), path='/group-affairs/264001/';
+  const response=await bridge(new Request(origin+'/api/community',{method:'POST',
+    headers:{origin,'content-type':'application/json'},body:JSON.stringify({url:path,comment:'补充',pid:10})}));
+  assert.equal(response.status,200);
+  assert.equal(calls.find(call=>call.binding)?.binding.path,path);
+  assert.equal(calls.find(call=>call.event)?.event.path,path);
+  assert.equal(safeNoticeURL(path+'#comments'),path+'#comments');
+  for(const other of ['/group-affairs/', '/group-affairs/../news/', '/group-affairs/a/b/', '//group-affairs/264001/']) {
+    assert.equal(validPath(other),false);
+    assert.equal(safeNoticeURL(other),null);
+  }
+});

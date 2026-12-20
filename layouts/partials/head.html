@@ -42,7 +42,7 @@
 {{ if .IsHome }}
 <script>
   try {
-    if (sessionStorage.getItem('archive-intro-seen') === '1') {
+    if (location.hash.startsWith('#report-') || sessionStorage.getItem('archive-intro-seen') === '1') {
       document.documentElement.classList.add('skip-home-intro');
     }
     sessionStorage.setItem('archive-intro-seen', '1');

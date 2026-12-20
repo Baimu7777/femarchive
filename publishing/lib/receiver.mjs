@@ -13,7 +13,7 @@ const tagRegistryPath = 'data/website-publication-tags.json';
 // given out again, and the file is written in the same commit as the article
 // that takes the next one.
 const slugRegistryPath = 'data/website-publication-slugs.json';
-const SLUG_SECTIONS = { posts: '1', news: '2', figures: '3' };
+const SLUG_SECTIONS = { posts: '1', news: '2', figures: '3', 'group-affairs': '4' };
 const yearOf = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: '2-digit' }).format(new Date(iso));
 export const validSlugRegistry = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).every(section => Object.hasOwn(SLUG_SECTIONS, section))
@@ -66,18 +66,21 @@ async function limitedBody(request, limit) {
   return Buffer.concat(chunks, size);
 }
 const validToken = token => typeof token === 'string' && /^[A-Za-z0-9_-]{32,256}$/.test(token);
-function privateForumHosts(origins, repository) {
-  if (Array.isArray(origins) && origins.length === 0) return [];
+export function privateForumHosts(origins, repository) {
+  if (!Array.isArray(origins) || !origins.length) return null;
   try {
     const publicHost = new URL(repository.publicOrigin).hostname;
     return [...new Set(origins.map(origin => {
       const url = new URL(origin);
       if (!['http:', 'https:'].includes(url.protocol) || url.origin !== origin || url.hostname === publicHost) fail(503);
-      return url.hostname;
+      // Local services share the loopback host, so an explicit port
+      // distinguishes a private preview from the public site's own preview.
+      const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+      return loopback && url.port ? url.host : url.hostname;
     }))];
   } catch { return null; }
 }
-export function createReceiver({ token, repository, receipts, catalog, importedArticles = {}, importedPosts = {}, forumOrigins = [] }) {
+export function createReceiver({ token, repository, receipts, catalog, importedArticles = {}, importedPosts = {}, forumOrigins }) {
   const imports = importedPosts && typeof importedPosts === 'object' && !Array.isArray(importedPosts) ? Object.entries(importedPosts) : [];
   const validImports = Boolean(importedPosts) && typeof importedPosts === 'object' && !Array.isArray(importedPosts) && imports.length <= 500 && imports.every(([id, post]) => uuid(id) && post && validExistingPostPath(post.path) && sha(post.revision) && typeof post.title === 'string' && post.title.length <= 200 && !/[\r\n]/.test(post.title)
     && (post.section === undefined || ['posts', 'news'].includes(post.section)) && post.path.startsWith(`content/${post.section ?? 'posts'}/`)
@@ -242,7 +245,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
   const termRegistryBytes = terms => Buffer.from(`${JSON.stringify(normalizeTerms(terms, false, 'TERM_RECORD_INVALID'), null, 2)}\n`);
   // A figure's page is not a lexicon term: her name in another article is
   // never turned into a link, and the forum's term list does not carry her.
-  const untermed = section => section === 'posts' || section === 'figures';
+  const untermed = section => section === 'posts' || section === 'group-affairs' || section === 'figures';
   function publicationTerms(value, registry, articleId, url) {
     if (untermed(value.section)) return null;
     return termRegistryBytes(termsWith(registry.terms, articleId, value, url));

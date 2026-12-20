@@ -1,20 +1,38 @@
 <footer class="site-footer">
   <div class="shell site-footer__wrap">
+    {{ if not .IsHome }}
     <div class="footer-bar">
       <p class="footer-bar__about">
         <strong>关于文库：</strong>
         {{ .Site.Params.about }}
       </p>
-
     </div>
+    {{ else }}
+    <section class="footer-friends" aria-labelledby="footer-friends-title">
+      <h2 id="footer-friends-title">友链</h2>
+      <ul class="footer-friends__links">
+        <li>
+          <a href="https://tacticians.team/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">前线基地</a>
+          <p class="footer-friends__description">一个以 BT、争反、反性缘为核心的女权论坛，论坛内容完全公开、没有注册门槛。</p>
+        </li>
+        <li>
+          <a href="https://wnsjk.pages.dev/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">忤女数据库</a>
+          <p class="footer-friends__description">收录衣食住行、学健文舆数码、月经用品等领域有忤女情况的商家和产品，供大家避雷。</p>
+        </li>
+      </ul>
+    </section>
+    {{ end }}
     <div class="footer-corners">
       {{ if .IsHome }}
-      <button type="button" class="footer-wordmark footer-edition-switch" id="edition-switch" aria-label="全女权，切换版本">
-        <span class="archive-wordmark" aria-hidden="true">全<span>女</span>权</span>
-      </button>
+      <span class="footer-wordmark"><span class="archive-wordmark">全<span>女</span>权</span></span>
       {{ else }}
       <a class="footer-wordmark" href="{{ "/" | relLangURL }}" aria-label="全女权，返回文库首页">
         <span class="archive-wordmark" aria-hidden="true">全<span>女</span>权</span>
+      </a>
+      {{ end }}
+      {{ if and (not .IsHome) (ne .Section "downloads") (not (in (slice "/submission-guidelines/" "/rules/" "/affairs/" "/posting/") .RelPermalink)) }}
+      <a class="library-download-link" href="{{ "downloads/" | relLangURL }}">
+        {{ partial "download-icon.html" . }}文库下载
       </a>
       {{ end }}
     {{ with site.Home.OutputFormats.Get "RSS" }}
@@ -33,5 +51,6 @@
     </a>
     {{ end }}
     </div>
+    <p class="site-footer__notice">本站立场、内容、规则及相关资料的最终解释权归女议文库所有。</p>
   </div>
 </footer>

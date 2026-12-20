@@ -12,7 +12,7 @@ import { token, catalog, fixture, request, memoryObjects, gitService } from './h
 test('one publication looks up each identifier once, however many terms exist', async () => {
   const remote = gitService(), objects = memoryObjects(), receipts = createReceipts(objects);
   const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
-  const receiver = () => createReceiver({ token, catalog, repository, receipts });
+  const receiver = () => createReceiver({ token, forumOrigins: ['https://deny.example'], catalog, repository, receipts });
   for (let index = 0; index < 6; index++) assert.equal((await receiver()(request('publish', { ...fixture(), title: `词条${index}` }, randomUUID()))).status, 200);
   const lookups = [], get = objects.get;
   objects.get = async key => { if (/^(assets|requests|candidates|results)\//.test(key)) lookups.push(key); return get.call(objects, key); };

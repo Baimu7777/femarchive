@@ -1,4 +1,4 @@
-{{ $items := where site.RegularPages "Section" "in" (slice "posts" "news") }}
+{{ $items := where site.RegularPages "Section" "in" (slice "posts" "news" "figures") }}
 {{ with site.GetPage "/lexicon" }}{{ $items = $items | append .RegularPages }}{{ end }}
 <div data-feedback-home data-server="{{ site.Params.comments.serverURL }}">
 <details><summary>网站建议</summary>{{ partial "feedback-editor.html" . }}</details>

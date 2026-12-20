@@ -7,7 +7,7 @@ import { createGitHubRepository } from '../publishing/lib/github.mjs';
 import { createReceipts } from '../publishing/lib/receipts.mjs';
 import { token, catalog, fixture, request, memoryObjects, gitService } from './helpers.mjs';
 
-function setup(forumOrigins) {
+function setup(forumOrigins = ['https://deny.example']) {
   const remote = gitService(), objects = memoryObjects(), receipts = createReceipts(objects);
   const repository = createGitHubRepository({ token: 'synthetic', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
   const receive = createReceiver({ token, catalog, repository, receipts, forumOrigins });
@@ -45,7 +45,7 @@ const base64Views = [
 function publicField(s, field, value, assets = []) {
   const dto = { ...fixture(), assets, [field]: ['comments', 'tags', 'categories'].includes(field) ? [value] : value };
   // Website taxonomy membership must not accidentally be the rejecting guard.
-  const receive = createReceiver({ token, repository: s.repository, receipts: s.receipts, catalog: { categories: [...catalog.categories, value], sharedTags: [value] } });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository: s.repository, receipts: s.receipts, catalog: { categories: [...catalog.categories, value], sharedTags: [value] } });
   return { dto, receive };
 }
 

@@ -1,24 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="{{ if .IsHome }}reading-edition{{ else }}reading-interior{{ end }}">
 <head>
   {{ partial "head.html" . }}
+  {{ if .IsHome }}
   <script>
-    try {
-      if (localStorage.getItem('library-edition') === 'reading') {
-        document.documentElement.classList.add('{{ if .IsHome }}reading-edition{{ else }}reading-interior{{ end }}');
-        {{ if .IsHome }}
-        if (/^#(?:publication-(?:editors|latest)-title|home-index-(?:posts|lexicon|news|figures)|feedback(?:-title)?)$/.test(location.hash) || location.hash.startsWith('#report-')) {
-          document.documentElement.classList.add('skip-home-intro');
-        }
-        {{ end }}
-      }
-    } catch {}
+    if (/^#(?:publication-(?:editors|latest|comments)-title|home-index-(?:posts|lexicon|news|figures)|feedback(?:-title)?)$/.test(location.hash) || location.hash.startsWith('#report-')) {
+      document.documentElement.classList.add('skip-home-intro');
+    }
   </script>
+  {{ end }}
 </head>
 <body{{ if and .IsPage (eq .Section "posts") }} data-post-path="{{ .RelPermalink }}" data-post-version="{{ .Lastmod.Unix }}"{{ end }} data-notification-bridge="{{ if site.Params.notifications.bridge }}true{{ else }}false{{ end }}" class="body-kind-{{ .Kind }} body-section-{{ .Section }}{{ if .IsHome }} body-home{{ end }}"{{ if site.Params.comments.enable }} data-waline-server-url="{{ site.Params.comments.serverURL }}"{{ end }}>
-  {{ partial "mobile-nav.html" . }}
   {{ if not .IsHome }}
-    {{ partial "header.html" . }}
     {{ partial "reading-interior-nav.html" . }}
   {{ end }}
   <main class="site-main">

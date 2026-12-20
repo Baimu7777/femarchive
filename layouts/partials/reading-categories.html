@@ -1,0 +1,15 @@
+{{- /* Keep the original taxonomy URLs while grouping articles for the directory. */ -}}
+{{- $categories := .Params.categories | default (slice) -}}
+{{- if eq .Section "posts" -}}
+  {{- $categories = complement (slice "语言回声" "思考讨论" "女身优势" "狩猎经验" "结构辨析" "理论分野") $categories -}}
+  {{- /* A current category on a synced article supersedes the original manual assignment. */ -}}
+  {{- if in $categories "时姃新闻" -}}
+    {{- $categories = complement (slice "时姃新闻") $categories | append "时姃短评" -}}
+  {{- end -}}
+  {{- if not (where site.Data.reading_categories "name" "in" $categories) -}}
+    {{- range site.Data.reading_categories -}}
+      {{- if in .articles $.RelPermalink }}{{ $categories = $categories | append .name }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (uniq $categories) -}}

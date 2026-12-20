@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { catalog as libraryCatalog } from '../publishing/catalog.mjs';
 import { createReceiver, allocateSlug } from '../publishing/lib/receiver.mjs';
 import { createGitHubRepository } from '../publishing/lib/github.mjs';
 import { createReceipts } from '../publishing/lib/receipts.mjs';
-import { readDocument, writeDocument, articleFields, validateArticle, newsSource, readNewsSource } from '../publishing/lib/document.mjs';
+import { publicBody, readDocument, writeDocument, articleFields, validateArticle, newsSource, readNewsSource } from '../publishing/lib/document.mjs';
 import { raisedRegistry, slugProblems } from '../scripts/check-slugs.mjs';
 import { token, catalog, fixture, request, memoryObjects, gitService } from './helpers.mjs';
 
@@ -13,12 +14,41 @@ function setup({ importedPosts = {}, slugs = true } = {}) {
   const remote = gitService({ slugs }), objects = memoryObjects();
   const repository = createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: Object.values(importedPosts).map(post => post.path), fetch: remote.fetch });
   const receipts = createReceipts(objects);
-  return { remote, objects, receive: createReceiver({ token, repository, receipts, catalog, importedPosts }) };
+  return { remote, objects, receive: createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog, importedPosts }) };
 }
 const post = (title = '新文章') => ({ ...fixture(), section: 'posts', presentation: 'article', title, comments: [] });
 const news = (overrides = {}) => ({ ...fixture(), section: 'news', presentation: 'article', title: '一条新闻', categories: [], comments: [], publishDate: '2026-03-26T16:03:16+08:00', sourceName: '新华网', sourceUrl: 'https://www.news.cn/item.html', ...overrides });
 const year = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: '2-digit' }).format(new Date());
 const counter = remote => JSON.parse(remote.text(slugPath));
+
+test('the public catalog accepts all five reading categories', () => {
+  for (const name of ['娴聊杂谈', '女思女论', '时姃短评', '妟谈女社', 'Herstory']) {
+    assert.doesNotThrow(() => validateArticle({ ...post(), categories: [name] }, libraryCatalog));
+  }
+});
+
+test('group discussions stay in their own numbered archive, including on update', async () => {
+  const s = setup();
+  const dto = { ...post('组内讨论'), section: 'group-affairs', categories: [], presentation: 'threaded',
+    comments: ['公开回应'], commentKinds: ['card'], commentOrphans: [false] };
+  const forbidden = 'https://deny.example/private';
+  for (const fields of [{ sourceUrl: forbidden }, { comments: [forbidden] }, { html: `<p><a href="${forbidden}">链接</a></p>` }]) {
+    assert.equal((await s.receive(request('publish', { ...dto, ...fields }))).status, 400);
+  }
+  const response = await s.receive(request('publish', dto));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.url, `https://website.example/group-affairs/${year}4001/`);
+  const path = `content/group-affairs/${result.articleId}.md`;
+  assert.match(s.remote.text(path), /公开回应/);
+  assert.equal(counter(s.remote)['group-affairs'][year], 1);
+  const update = await s.receive(request('publish', { ...dto, title: '修订', articleId: result.articleId,
+    expectedRevision: result.revision, replaceCategories: true }));
+  assert.equal(update.status, 200);
+  assert.equal((await update.json()).url, result.url);
+  assert.match(s.remote.text(path), /修订/);
+  assert.equal((await s.receive(request('publish', { ...dto, categories: ['思考讨论'] }))).status, 400);
+});
 
 test('slugs are YY + section + a zero-padded sequence that grows past three digits', () => {
   assert.equal(allocateSlug({ posts: { 26: 39 } }, 'posts', '2026-10-30T03:00:00Z').slug, '261040');
@@ -217,7 +247,7 @@ test('registered hand-written posts and news are listed without reading each fil
     [randomUUID()]: { path: 'content/news/07-0326.md', revision: files.get('content/news/07-0326.md').sha, title: '一条旧新闻', section: 'news', slug: '262007' },
   };
   const repository = createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: Object.values(importedPosts).map(item => item.path), fetch: remote.fetch });
-  const receive = createReceiver({ token, repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
   const before = remote.calls.length;
   const listed = (await (await receive(request('articles'))).json()).articles;
   assert.deepEqual(listed.map(article => article.url).sort(), ['https://website.example/news/262007/', 'https://website.example/posts/261034/']);
@@ -243,7 +273,7 @@ test('a layout the editor cannot carry back is refused with a reason', async () 
   const id = randomUUID();
   const importedPosts = { [id]: { path, revision: remote.files().get(path).sha, title: '手写', section: 'posts', slug: '261040' } };
   const repository = createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: [path], fetch: remote.fetch });
-  const receive = createReceiver({ token, repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
   const response = await receive(request(`article&articleId=${id}&section=posts`));
   assert.equal(response.status, 409);
   assert.equal((await response.json()).reason, 'LEGACY_MARKUP');
@@ -263,4 +293,49 @@ test('the build check finds a repeated number and one the registry has not recor
   assert.match(problems.join('\n'), /261041/);
   assert.deepEqual(raisedRegistry(used, registry), { posts: { 26: 41 }, news: { 26: 7 } });
   assert.deepEqual(articleFields(readDocument(Buffer.from('---\ntitle: T\ndate: 2026-03-26\noriginal_url: "https://x.example/a"\n---\nbody\n')), 'news').sourceUrl, 'https://x.example/a');
+});
+
+test('only a body change advances lastmod and a replay uses the reserved timestamp', () => {
+  const original = Buffer.from('---\r\ntitle: old\r\ndate: "2025-02-03"\r\nlastmod: "2025-03-01"\r\n---\r\n\r\none\r\ntwo\r\n');
+  const plan = {date:'2026-12-15T03:04:05.123Z'};
+  const same = writeDocument(post(), 'one\ntwo\n', original, plan);
+  assert.equal(readDocument(same).metadata.lastmod, '2025-03-01');
+  const changed = writeDocument(post(), 'one\nthree\n', original, plan);
+  assert.equal(readDocument(changed).metadata.lastmod, plan.date);
+  assert.equal(readDocument(changed).metadata.date, '2025-02-03');
+  assert.deepEqual(writeDocument(post(), 'one\nthree\n', original, plan), changed);
+  const resend = writeDocument(post(), 'one\nthree\n', changed, {date:'2026-12-16T00:00:00Z'});
+  assert.equal(readDocument(resend).metadata.lastmod, plan.date);
+});
+
+test('dated content round-trips ISO milliseconds without inventing an author', async () => {
+  const { legacyPostFields } = await import('../publishing/lib/legacy-post.mjs');
+  for (const section of ['news', 'figures']) {
+    const doc = readDocument(Buffer.from('---\ntitle: headline\ndate: 2026-05-06T00:00:01.123+08:00\n---\n\n正文\n'));
+    const fields = legacyPostFields(doc, section) ?? articleFields(doc, section);
+    assert.doesNotThrow(() => validateArticle(news({section,publishDate:fields.publishDate}), catalog));
+    assert.equal(fields.author, undefined);
+    const generated = writeDocument(news({section}), '<p>正文</p>', null, {slug:'263001'});
+    assert.equal(articleFields(readDocument(generated), section).author, undefined);
+    assert.throws(() => validateArticle(news({section,publishDate:'2026-05-06T00:00:01.1234Z'}), catalog));
+  }
+});
+
+test('a changed, added or removed collected comment is not a body update', () => {
+  const plan = { slug: '261100', date: '2026-02-03T00:00:00Z' };
+  const changed = { ...plan, date: '2026-02-04T00:00:00Z' };
+  for (const mode of ['threaded', 'discussion', 'cards']) {
+    const value = { ...post(), presentation: mode };
+    const render = (text, comment) => publicBody('<p>'+text+'</p>', comment ? [comment] : [], [], mode,
+      comment ? [[]] : [], [], comment ? ['card'] : [], comment ? [false] : []);
+    let bytes = writeDocument(value, render('正文', ''), null, plan);
+    for (const comment of ['甲','乙','']) {
+      bytes = writeDocument(value, render('正文', comment), bytes, changed);
+      assert.equal(readDocument(bytes).metadata.lastmod, undefined);
+    }
+    bytes = writeDocument(value, render('正文已改', '回复'), bytes, changed);
+    assert.equal(readDocument(bytes).metadata.lastmod, changed.date);
+    bytes = writeDocument(value, render('正文已改', '另一条'), bytes, { ...plan, date:'2026-02-05T00:00:00Z' });
+    assert.equal(readDocument(bytes).metadata.lastmod, changed.date);
+  }
 });

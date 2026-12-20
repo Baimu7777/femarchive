@@ -4,7 +4,7 @@
 export const existingPosts = {
   "b0cf4e3a-b455-4228-9df9-65475121dfc1": {
     "path": "content/news/01-0224.md",
-    "revision": "10298afc27fb482de0b321aaff90d8b8fee597a8",
+    "revision": "b74f1622e8f06f3c2bf09114b5630adda92b7255",
     "title": "一点点资助男童买漫画",
     "section": "news",
     "slug": "262001"
@@ -25,42 +25,42 @@ export const existingPosts = {
   },
   "fce0e14f-c800-4752-b49f-0cdcf7fd3ddc": {
     "path": "content/news/04-0310.md",
-    "revision": "03f1446331d7e409a85848be1e65fed465230109",
-    "title": "韩国计划在部分地区推行免费使用卫生巾项目",
+    "revision": "e1e51cf2977e0c3f6f405a8e912c9fa770e5ffb0",
+    "title": "韩国计划在部分地区推行免费使用月经巾项目",
     "section": "news",
     "slug": "262004"
   },
   "5d52eca1-5b5d-42ab-8424-a0eb257aff13": {
     "path": "content/news/05-0320.md",
-    "revision": "08d06eb145e185e49d041004546330286bd5d536",
+    "revision": "cab2347a0ed520056823c756e0b4078182ae7b5b",
     "title": "“卧铺沾染经血被索赔180元”事件再发酵，铁路通报遭当事人反驳",
     "section": "news",
     "slug": "262005"
   },
   "66166d3a-371c-4aaf-be8e-e7f41b750ef6": {
     "path": "content/news/06-0324.md",
-    "revision": "c1c1165105e6be8a5745943fdcaf1616f048b112",
+    "revision": "d013047d9ae3c408225ced202da4cce194a080ca",
     "title": "晋江文学城锁定《女主对此感到厌烦》引发舆论风波，超25万人次开发票维权，质疑平台存在税务问题；副总裁称“加班应对魔法攻击”引众怒",
     "section": "news",
     "slug": "262006"
   },
   "d741a3ec-2fec-4bc8-a71b-6f3eb9c6e9f7": {
     "path": "content/news/07-0326.md",
-    "revision": "9eaf7a9ed17bed214d8ed1b7cf70e09cb2b081dc",
+    "revision": "5eb96df2b3026e3f852b8278cf2f226fa8bc2323",
     "title": "国际奥委会明确女子项目将仅限“生理女性”参赛",
     "section": "news",
     "slug": "262007"
   },
   "bdb3ee2b-5357-4906-af0f-313223d75deb": {
     "path": "content/posts/01我“不”和我“恰好不”的区别.md",
-    "revision": "7ed7299dde57e508577606dd0a71006175b72042",
+    "revision": "5a9b2e2d05ec6ad1192cf3c31ed7b96f1b774111",
     "title": "我“不”和我“恰好不”的区别",
     "section": "posts",
     "slug": "261001"
   },
   "27cfcb88-5698-4092-b836-26abf3271951": {
     "path": "content/posts/02为什么fxy以及反对基于x缘开展创作.md",
-    "revision": "418399dd907639b3b83406372e699beafd1a0f56",
+    "revision": "ee765b240a9508e025191f3e8539734e5ab27b4f",
     "title": "为什么fxy以及反对基于x缘开展创作",
     "section": "posts",
     "slug": "261002"
@@ -88,35 +88,35 @@ export const existingPosts = {
   },
   "b0cb23a5-2505-4595-bdeb-86289e92419b": {
     "path": "content/posts/06男畜大脑萎缩速度比女性更快、萎缩区域更多.md",
-    "revision": "d5a7013443db02aaec04441255b6284a9bb4a175",
+    "revision": "fa65c3aa5eef81c6187cd294e5152f2d91f8dcab",
     "title": "男畜大脑萎缩速度比女性更快、萎缩区域更多",
     "section": "posts",
     "slug": "261006"
   },
   "190716f2-9072-4913-8a0e-40774511de4f": {
     "path": "content/posts/07长文输出：为什么应该在“反性缘”的基础上强调“反爱情”.md",
-    "revision": "514bc1a6d1caabe69a926659f08efba88d2618ed",
+    "revision": "0551b00f564c94b046451c9a1b03f83d802aaf08",
     "title": "长文输出：为什么应该在“反性缘”的基础上强调“反爱情”",
     "section": "posts",
     "slug": "261007"
   },
   "936a9a20-072f-4252-8d0a-e9a80dc99db0": {
     "path": "content/posts/08强歼文化的根源在于鼓励男追女.md",
-    "revision": "e08784e18bd0b787471cb876cf900ed7dd47bbdf",
+    "revision": "b34d0fcc21105e97cf5b4d054f6464ed840c95f1",
     "title": "强歼文化的根源在于鼓励男追女",
     "section": "posts",
     "slug": "261008"
   },
   "84f079b2-ecbc-4f97-8015-25d94a878430": {
     "path": "content/posts/09「殙驴」vs「单身狗」：揭穿体制维护者的道德面纱.md",
-    "revision": "6c9c1fc1166160d2d70550487b8abe187430e428",
+    "revision": "f275314e009917f9d09290b672316b44f3bc108a",
     "title": "「殙驴」vs「单身狗」：揭穿体制维护者的道德面纱",
     "section": "posts",
     "slug": "261009"
   },
   "18e87365-a579-41bf-af23-1f55a93a524e": {
     "path": "content/posts/10“情绪价值”是宠物经济最大的圈套.md",
-    "revision": "3682dfd1c10541a7a18538ea81a5a7fc7d6fe1ca",
+    "revision": "95978fc56cbe35dcc8772e56c7daf961e43407e0",
     "title": "“情绪价值”是宠物经济最大的圈套",
     "section": "posts",
     "slug": "261010"
@@ -137,112 +137,126 @@ export const existingPosts = {
   },
   "f07618a8-7899-47a8-a209-7cb878e4a021": {
     "path": "content/posts/13拒绝使用“政治性抑郁”.md",
-    "revision": "3c163deab203ecea037dbe83c1f14b1211570955",
+    "revision": "74222188032effb4dd3ccbe9db30703d123dd247",
     "title": "拒绝使用“政治性抑郁”",
     "section": "posts",
     "slug": "261013"
   },
   "31938dc9-cf15-4118-9d8b-fb3a96aaa200": {
     "path": "content/posts/14男权社会的性自由、代孕自由是伪概念.md",
-    "revision": "e444138538879594a201007e43d1977e19887736",
+    "revision": "63a7c6781f9a2ac9719620f42d60526c81d6354f",
     "title": "男权社会的性自由、代孕自由是伪概念",
     "section": "posts",
     "slug": "261014"
   },
   "d4ec7787-b330-40b3-be93-9016a89df5e9": {
     "path": "content/posts/15停止习惯性哭丧、失望与消费.md",
-    "revision": "d36f84d3aa431016b19a1084196587cd703d63e4",
+    "revision": "f2db02024a674215e04bbbe1a3b32d2a4df10f46",
     "title": "停止习惯性哭丧、失望与消费 ",
     "section": "posts",
     "slug": "261015"
   },
   "70f389cf-b7b5-4c3c-a7b2-b7e691bab5e4": {
     "path": "content/posts/16停止对我评头论足.md",
-    "revision": "1747ee35d99b904ce1cc1c196f413d8b05eed9c4",
+    "revision": "a7eaa3fe8e2838d63e30aa0ae3280a94f2644d50",
     "title": "停止对我评头论足",
     "section": "posts",
     "slug": "261016"
   },
   "abdf0d7b-5a25-471e-9fa2-9a49957a9118": {
     "path": "content/posts/17有关脱文愚舆的思考.md",
-    "revision": "4db80ac93bd175c5c3741003c27461d028b1044b",
+    "revision": "da213616be2c4078e001989d8234189563bfe33b",
     "title": "有关脱文愚/舆的思考",
     "section": "posts",
     "slug": "261017"
   },
   "498e253b-612e-4bb9-9f2c-8e646acb5d84": {
     "path": "content/posts/18词语中的性别置换.md",
-    "revision": "b41378e15d23248987c8b2da878ad6dfc5187fe9",
+    "revision": "67c229125a17b9fd1e61155e442daeb31e34a007",
     "title": "词语中的性别置换",
     "section": "posts",
     "slug": "261018"
   },
   "8e58c40b-bd16-4881-a386-f4e35ec123d9": {
     "path": "content/posts/19男人狩猎女人在家的神话完全错误.md",
-    "revision": "0f65fd0793e87fdf24a3c4b8f6af7806756a87cd",
+    "revision": "8bfa30a5cf132a28eb32a1401f0acf3ac325f610",
     "title": "男人狩猎女人在家的神话完全错误",
     "section": "posts",
     "slug": "261019"
   },
   "68614e8d-62b6-475d-85fa-6618eb54bdd5": {
     "path": "content/posts/20极端腐人与大举报时代反映出的男粹主义，浅析厌女行为背后的逻辑与动机.md",
-    "revision": "17d0ac3f05f93fa603227bb57f0249c67445dca1",
+    "revision": "c9cf07f5e9493cd347b49fced9653c5d855c4a1a",
     "title": "极端腐人与大举报时代反映出的男粹主义，浅析厌女行为背后的逻辑与动机",
     "section": "posts",
     "slug": "261020"
   },
   "617a61e0-0ef4-47ce-93ef-71796b3f5970": {
     "path": "content/posts/21如何看待女权KOL.md",
-    "revision": "ee5201026b2d19ac4c2934c372e5f2dfa3520a66",
+    "revision": "74f0ad3248060534675e6a41e2db9d52008cf5e9",
     "title": "如何看待女权KOL",
     "section": "posts",
     "slug": "261021"
   },
   "6131dedf-8940-4072-9056-6ff132420343": {
     "path": "content/posts/22我本位.md",
-    "revision": "a0788bbe11b6540dbb3ea32f67549d459aa1e763",
+    "revision": "1734f3cca72246276259f2029cca5d9f02bb097d",
     "title": "我本位",
     "section": "posts",
     "slug": "261022"
   },
   "8621f2dc-5b66-4cf4-b669-376d6134f469": {
     "path": "content/posts/23Redstockings manifesto 红袜子宣言.md",
-    "revision": "d42d77f3187a368c88d5bbd40e3af1896b6ce8aa",
+    "revision": "e623a34efb50191c924c89785d7f6e58950d51ee",
     "title": "Redstockings manifesto 红袜子宣言",
     "section": "posts",
     "slug": "261023"
   },
   "6ac2fd2c-e1f2-4da6-b767-8810751c7153": {
     "path": "content/posts/24女本位生物学事实 Gyno-centric Biology.md",
-    "revision": "b5691d80d6fb6f7053e8e9bfc6ddd2e61017336a",
+    "revision": "7f30e52cd2bb2e5753a52a9d3ccc8df52ca46a01",
     "title": "女本位生物学事实 Gyno-centric Biology",
     "section": "posts",
     "slug": "261024"
   },
   "235220e7-3dbb-4893-b699-bb5c49e90dcb": {
     "path": "content/posts/25The Personal Is Political 个人即政治（1969）附导言.md",
-    "revision": "94bda99cd29606dd8f91e537656aaaa0e784df63",
+    "revision": "c0ff02ee856522f4780799b284d6cd84b86c63ff",
     "title": "The Personal Is Political 个人即政治（1969）附导言",
     "section": "posts",
     "slug": "261025"
   },
   "11a349e2-63ea-4255-be6b-ee521726a6c2": {
     "path": "content/posts/261041.md",
-    "revision": "3e772d132bd833dfdbdfd26e5a0e19e46e50c4c0",
+    "revision": "e0a00776d3c920c49f8e453b554dbe992e0aef75",
     "title": "女权纲领图修改",
     "section": "posts",
     "slug": "261041"
   },
+  "053b44ae-b3c2-47d1-b03d-487abff6d3a8": {
+    "path": "content/posts/261046.md",
+    "revision": "89975648a759a8faf60d1401340b16cab759c7aa",
+    "title": "对女社教育的思考",
+    "section": "posts",
+    "slug": "261046"
+  },
+  "2087053f-9241-4a98-bac6-2dc3d5c3b274": {
+    "path": "content/posts/261047.md",
+    "revision": "ee195c63a4471e5bbacb0a6bead5d48afc7552f1",
+    "title": "流汗黄豆之女人别读伍尔夫",
+    "section": "posts",
+    "slug": "261047"
+  },
   "ce412359-8feb-47c5-a77e-28e3e8cfd042": {
     "path": "content/posts/26女性研究还是女性解放研究.md",
-    "revision": "14020031fad839c8f35cc25e7afc2c756c25d9f4",
+    "revision": "c60114e0f10946e0aecdc10706e055533152c93e",
     "title": "WOMEN'S STUDIES OR WOMEN'S LIBERATION STUDIES?  女性研究还是女性解放研究（1991）",
     "section": "posts",
     "slug": "261026"
   },
   "c78a56bd-8c50-4bb9-8aaa-47044591c33d": {
     "path": "content/posts/27女性的定义是什么.md",
-    "revision": "7176a9dac1169b7b0f27cddeda0fb0137936f94e",
+    "revision": "f9865a0b0c14c456bb572979eff8b4c73b85bdeb",
     "title": "女性的定义是什么",
     "section": "posts",
     "slug": "261027"
@@ -256,77 +270,77 @@ export const existingPosts = {
   },
   "a6e9e683-b040-4694-958a-ac65afd978bb": {
     "path": "content/posts/29The Tyranny of Structurelessness（1970）无架构的暴政.md",
-    "revision": "c76c2d0a3d70184024c57a02de0c0a9ea4c03aa6",
+    "revision": "571f45f560c813586fb9ef7d1ac888724606406f",
     "title": "The Tyranny of Structurelessness（1970）无架构的暴政",
     "section": "posts",
     "slug": "261029"
   },
   "8251712d-ab48-4c4d-a634-ad0434aef585": {
     "path": "content/posts/30反性缘与生育权柄.md",
-    "revision": "3333bf396b5f6708a774fc73339e921943007307",
+    "revision": "0fa1448ce0f7708346e8c0a903101f33d0649d88",
     "title": "反性缘与生育权柄",
     "section": "posts",
     "slug": "261030"
   },
   "175f514f-98b6-4188-b92f-44240b2736b6": {
     "path": "content/posts/31心理咨询如何消解激进女权主义的实践.md",
-    "revision": "cad65ab2c362d2444af97533c02fa8dea045f1b1",
+    "revision": "13e7bb1ea265651f505f3f12eaa4e3464a911c62",
     "title": "Therapy and How it Undermines the Practice of Radical Feminism 心理咨询如何消解激进女权主义的实践",
     "section": "posts",
     "slug": "261031"
   },
   "977f9259-2927-4137-9093-d9544ea640f6": {
     "path": "content/posts/32男社文愚：矮化的女人和人格化的物.md",
-    "revision": "ae2cfe870786cf6d94e0df4851da5658443282cc",
-    "title": "男社文愚：矮化的女人和人格化的物",
+    "revision": "c1f134fe45dd064702c0d7dd687c3b093d7856eb",
+    "title": "男社文愚：矨化的女人和人格化的物",
     "section": "posts",
     "slug": "261032"
   },
   "187e2f30-c1fb-49af-b0d1-227bb3217a0d": {
     "path": "content/posts/33理想社会中存在ASD吗：孤独症谱系诊断.md",
-    "revision": "8441144a93ee6c6820777cc4dfa4a488c61c3f57",
+    "revision": "45c2f1716832f92ae3e4ec0711bd3a294161a79f",
     "title": "理想社会中存在ASD吗：孤独症谱系诊断",
     "section": "posts",
     "slug": "261033"
   },
   "7f526d1d-105c-4304-874e-4d6b9d6c6af3": {
     "path": "content/posts/34女权是不是不应该过生日.md",
-    "revision": "c59df4f419411722aad302d2cf63fbd62cfdea40",
+    "revision": "6baaee292bd56221c209df024e530b790eb965cc",
     "title": "女权是不是不应该过生日",
     "section": "posts",
     "slug": "261034"
   },
   "1ac5d0b7-46a2-407b-915b-cf9939f9211c": {
     "path": "content/posts/35字词整理.md",
-    "revision": "748eff6c1d7bd408a88b8fe6bfb702cddbcf40f3",
+    "revision": "98548afa5ebba2f236ee8007ccdcf85b4915dc8f",
     "title": "字词整理",
     "section": "posts",
     "slug": "261035"
   },
   "c0943ef2-69b5-4ee4-bfb1-3b499555f7a4": {
     "path": "content/posts/36子宫？卵巢？朔体，卵腺。.md",
-    "revision": "0e4f720a7495d232347444ea0838ffa0f5ae0517",
+    "revision": "cfd0a096ef6f9b2318520b4925cc39e24b710f03",
     "title": "子宫？卵巢？朔体，卵腺。",
     "section": "posts",
     "slug": "261036"
   },
   "24efee44-b371-407c-b70f-e062284834c1": {
     "path": "content/posts/37“月经贴”这个词有没有问题？.md",
-    "revision": "28c639dd940c90a84cdaa3dd7358006717781d58",
+    "revision": "72af901e68495e9a91d2313220db067cd814f934",
     "title": "“月经贴”这个词有没有问题？",
     "section": "posts",
     "slug": "261037"
   },
   "737ff6f8-5745-4a78-ae19-682a6aee8af3": {
     "path": "content/posts/38参与制作汉化后的心得.md",
-    "revision": "70da16e9e8ec502ef54161f3cc6b60a0ba352fe5",
+    "revision": "a326470cab5204d6c4c33585b72b4a12ee5ef072",
     "title": "参与制作汉化后的心得",
     "section": "posts",
     "slug": "261038"
   },
   "cd923618-b16c-4c06-8e44-da36e633db55": {
     "path": "content/posts/39各位觉得阴蒂还有什么用处.md",
-    "revision": "3124e30636ff7efede2b3f237d82b908a11b5fb1",
+    "revision": "5f2644c400d0e87887c5f0276cae71f2de5f63bf",
     "title": "各位觉得阴蒂还有什么用处",
     "section": "posts",
     "slug": "261039"

@@ -6,71 +6,96 @@
 -}}
 {{- $pagesBySection := dict -}}
 {{- $all := slice -}}
-{{- $names := dict -}}
 {{- range $sections -}}
   {{- $pages := slice -}}
   {{- with site.GetPage "section" .key }}{{ $pages = .RegularPages }}{{ end -}}
   {{- $pagesBySection = merge $pagesBySection (dict .key $pages) -}}
-  {{- $names = merge $names (dict .key .name) -}}
   {{- $all = $all | append $pages -}}
 {{- end -}}
-{{- $lead := first 1 (where (index $pagesBySection "posts") "Params.slug" "261024") -}}
-{{- $support := slice -}}
-{{- range slice "261001" "261035" -}}
-  {{- $support = $support | append (where (index $pagesBySection "posts") "Params.slug" .) -}}
+{{- $picks := slice -}}
+{{- /* Use stable public paths so a pick can come from any section. */ -}}
+{{- range slice
+  "/posts/261024/" "/posts/261001/" "/posts/261035/" "latest-news"
+  "/lexicon/49e230e7-4f40-406e-b16b-9d258cb1e047/"
+  "/posts/261023/" "/posts/261025/" "/posts/261026/" -}}
+  {{- if eq . "latest-news" -}}
+    {{- /* Match the news directory. Editing an older story must not replace the latest publication. */ -}}
+    {{- $news := where (index $pagesBySection "news") "Draft" false -}}
+    {{- range first 1 (sort $news "Date" "desc") -}}
+      {{- $picks = $picks | append . -}}
+    {{- end -}}
+  {{- else -}}
+    {{- range where $all "RelPermalink" (relLangURL .) -}}
+      {{- $picks = $picks | append . -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
-{{- $latest := first 5 (sort $all "Lastmod" "desc") -}}
+{{- $feeds := slice
+  (dict "key" "editors" "title" "编辑选读" "items" (first 5 $picks))
+  (dict "key" "latest" "title" "最新更新" "items" (sort $all "Lastmod" "desc"))
+  (dict "key" "comments" "title" "最新评论" "items" (slice))
+-}}
 
 <div class="publication-home">
-  <section class="publication-home-section publication-editors" aria-labelledby="publication-editors-title">
-    <h2 class="publication-section-label" id="publication-editors-title">编辑选读</h2>
-    <div class="publication-feature-layout">
-    {{ range $lead }}
-      <article class="publication-lead">
-        <h3><a href="{{ .RelPermalink }}">{{ partial "publication-title.html" .Title }}</a></h3>
-        {{ partial "publication-home-meta.html" (dict "page" . "section" "文章") }}
-        {{ with partial "preview-text.html" (dict "page" . "limit" 190) }}<p>{{ . }}</p>{{ end }}
-        <a class="publication-text-link" href="{{ .RelPermalink }}">阅读全文</a>
-      </article>
-    {{ end }}
-      {{ with $support }}
-        <aside aria-label="延伸选读">
-          <div class="publication-recommendations">
-            {{ range . }}
-              <article>
-                <h3><a href="{{ .RelPermalink }}">{{ partial "publication-title.html" .Title }}</a></h3>
-                {{ with partial "preview-text.html" (dict "page" . "limit" 78) }}<p>{{ . }}</p>{{ end }}
-              </article>
-            {{ end }}
-          </div>
-        </aside>
+  <div class="publication-feeds">
+    <div role="tablist" aria-label="文库动态">
+      {{ range $i, $feed := $feeds }}
+        <button type="button" role="tab" id="publication-{{ .key }}-title"
+          aria-controls="publication-{{ .key }}-panel" aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}"{{ if $i }} tabindex="-1"{{ end }}>{{ .title }}</button>
       {{ end }}
     </div>
-  </section>
-
-  <section class="publication-home-section publication-latest" aria-labelledby="publication-latest-title">
-    <h2 class="publication-section-label" id="publication-latest-title">最新更新</h2>
-    {{ with $latest }}
-      <ul>
-        {{ range . }}
-          <li>
-            <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
-            {{ partial "publication-home-meta.html" (dict "page" . "section" (index $names .Section)) }}
-          </li>
+    {{ range $index, $feed := $feeds }}
+      <div role="tabpanel" id="publication-{{ .key }}-panel" aria-labelledby="publication-{{ .key }}-title"{{ if $index }} hidden{{ end }}>
+        {{ if eq .key "editors" }}
+          <ul id="publication-editors-list">
+            {{ range $i, $page := .items }}
+              {{- $excerpt := partial "preview-text.html" (dict "page" $page "limit" 180) -}}
+              {{- if eq .Section "lexicon" -}}
+                {{- with findRE "(?s)<p(?: [^>]*)?>.*?</p>" .Content 1 -}}
+                  {{- $excerpt = index . 0 | plainify | strings.TrimSpace | truncate 180 -}}
+                {{- end -}}
+              {{- else if lt (strings.CountRunes $excerpt) 40 -}}
+                {{- $excerpt = $page.Plain | replaceRE `\s+` " " | strings.TrimSpace | truncate 180 -}}
+              {{- end -}}
+              <li{{ if $i }} hidden{{ end }}>
+                <a href="{{ .RelPermalink }}">
+                  <strong>{{ .Title }}</strong>
+                  <span class="publication-excerpt">{{ strings.TrimPrefix .Title $excerpt | strings.TrimSpace }}</span>
+                </a>
+              </li>
+            {{ end }}
+          </ul>
+          {{ if gt (len .items) 1 }}
+            <div class="publication-pick-controls" role="group" aria-label="选读轮换" hidden>
+              <button type="button" data-step="-1" aria-label="上一篇">←</button>
+              <span data-position></span>
+              <button type="button" data-step="1" aria-label="下一篇">→</button>
+            </div>
+          {{ end }}
+        {{ else }}
+          {{ if eq .key "comments" }}
+            <p class="publication-meta" role="status">正在读取评论…</p>
+          {{ end }}
+          <ul id="publication-{{ .key }}-list">
+            {{/* 最新更新保留完整的文章路径和标题，供最新评论匹配，列表只显示前五条。 */}}
+            {{ range $i, $page := .items }}
+              <li{{ if ge $i 5 }} hidden{{ end }}{{ if eq $feed.key "latest" }} data-thread="{{ .Params.comment_path | default .RelPermalink }}"{{ end }}>
+                <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+              </li>
+            {{ end }}
+          </ul>
         {{ end }}
-      </ul>
+      </div>
     {{ end }}
-  </section>
+  </div>
+  <script type="module" src="{{ "js/home-tabs.js" | relURL }}?v={{ readFile "static/js/home-tabs.js" | md5 }}"></script>
 
   {{ range $sections }}
     {{ $item := . }}
     {{ $pages := index $pagesBySection .key }}
     {{ $shown := sort $pages "Lastmod" "desc" }}
     <section class="publication-home-section publication-catalog publication-catalog--{{ .key }}" aria-labelledby="home-index-{{ .key }}">
-      <header class="publication-catalog-heading">
-        <h2 class="publication-section-label" id="home-index-{{ .key }}">{{ .name }} <small>{{ len $pages }} {{ .unit }}</small></h2>
-        <a class="publication-text-link" href="{{ printf "%s/" .key | relLangURL }}">查看全部{{ .name }}</a>
-      </header>
+      <h2 class="publication-section-label" id="home-index-{{ .key }}">{{ .name }} <small>{{ len $pages }} {{ .unit }}</small></h2>
       {{ if eq .key "posts" }}
         {{ partial "publication-home-posts.html" (dict "pages" $shown "limit" .limit) }}
       {{ else if eq .key "lexicon" }}
@@ -105,6 +130,7 @@
         </ul>
       {{ end }}
       {{ end }}
+      <a class="publication-catalog-more" href="{{ printf "%s/" .key | relLangURL }}" aria-label="查看更多{{ .name }}">查看更多</a>
     </section>
   {{ end }}
 </div>

@@ -1,0 +1,16 @@
+{{ define "main" }}
+  <main class="archive-page">
+    <div class="shell archive-shell posts-layout">
+      <section class="archive-panel publication-directory posts-main">
+        <h1 class="interior-page-title">{{ .Title }}</h1>
+        {{ if .RegularPages }}
+          {{ $paginator := .Paginate .RegularPages.ByDate.Reverse }}
+          {{ partial "archive-list-body.html" (dict "page" . "paginator" $paginator) }}
+        {{ else }}
+          <p class="empty-state">暂无公开存档。</p>
+        {{ end }}
+        <a class="discussion-archive-back" href="{{ "affairs/" | relLangURL }}#group-affairs">← 返回组内事务</a>
+      </section>
+    </div>
+  </main>
+{{ end }}

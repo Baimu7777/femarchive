@@ -1,0 +1,6 @@
+{{- $toc := .TableOfContents -}}
+{{- if and (eq .Params.doc_path "/affairs") (site.GetPage "/group-affairs") -}}
+  {{- /* 讨论存档位于正文之后，补入两版共用的目录末尾。 */ -}}
+  {{- $toc = replaceRE `</ul>\s*</nav>\s*$` `<li><a href="#group-affairs">三、组内存档</a></li></ul></nav>` $toc | safeHTML -}}
+{{- end -}}
+{{- return $toc -}}

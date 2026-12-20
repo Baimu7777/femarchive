@@ -1,71 +1,29 @@
 <header class="site-header">
   <div class="shell site-header__inner">
     <div class="site-brand">
-      <a class="site-brand__title" href="{{ "/" | relLangURL }}">{{ if .IsHome }}<span class="archive-wordmark" aria-hidden="true">女议文库</span>{{ end }}<span class="archive-title-text">{{ .Site.Title }}</span></a>
-      <p class="site-brand__subtitle">{{ .Site.Params.slogan | default "姦如磐石" }}</p>
-      <p class="site-brand__stance">{{ .Site.Params.stance | default .Site.Params.infoLeft | default "认可并践行 14BT，包括反性缘部分" }}</p>
+      <a class="site-brand__title" href="{{ "/" | relLangURL }}"><span class="archive-wordmark" aria-hidden="true">女议文库</span><span class="archive-title-text">{{ .Site.Title }}</span></a>
+      <p class="site-brand__stance"><span class="site-brand__stance-publication">立场：女权</span></p>
     </div>
-
-    <nav class="site-nav" aria-label="主导航">
-      {{ if .Site.Menus.main }}
-        {{ range .Site.Menus.main }}
-          {{ $link := .URL | relLangURL }}
-          {{ $isActive := or ($.IsMenuCurrent "main" .) ($.HasMenuCurrent "main" .) (eq $.RelPermalink $link) }}
-          {{ $icon := "" }}
-          {{ if or (eq $link ("/" | relLangURL)) (eq .Name "主页") }}
-            {{ $icon = "icons/home.svg" }}
-          {{ else if or (eq $link ("/posts/" | relLangURL)) (eq .Name "全部文章") }}
-            {{ $icon = "icons/posts.svg" }}
-          {{ else if or (eq $link ("/lexicon/" | relLangURL)) (eq .Name "词条") }}
-            {{ $icon = "icons/lexicon.svg" }}
-          {{ else if or (eq $link ("/news/" | relLangURL)) (eq .Name "新闻") }}
-            {{ $icon = "icons/news.svg" }}
-          {{ else if or (eq $link ("/categories/" | relLangURL)) (eq .Name "分类") }}
-            {{ $icon = "icons/categories.svg" }}
-          {{ else if or (eq $link ("/allsis/" | relLangURL)) (eq .Name "全女评审团") }}
-            {{ $icon = "icons/allsis.svg" }}
-          {{ end }}
-          <a href="{{ $link }}" class="site-nav__link {{ if $isActive }}is-active{{ end }}">
-            {{ if $icon }}
-              <img class="site-nav__icon" src="{{ $icon | relURL }}" alt="" aria-hidden="true">
-            {{ end }}
-            <span class="site-nav__label">{{ .Name }}</span>
-          </a>
-        {{ end }}
-      {{ else }}
-        <a href="{{ "/" | relLangURL }}" class="site-nav__link {{ if .IsHome }}is-active{{ end }}">
-          <img class="site-nav__icon" src="{{ "icons/home.svg" | relURL }}" alt="" aria-hidden="true">
-          <span class="site-nav__label">主页</span>
-        </a>
-        <a href="{{ "/posts/" | relLangURL }}" class="site-nav__link {{ if eq .Section "posts" }}is-active{{ end }}">
-          <img class="site-nav__icon" src="{{ "icons/posts.svg" | relURL }}" alt="" aria-hidden="true">
-          <span class="site-nav__label">全部文章</span>
-        </a>
-        <a href="{{ "/lexicon/" | relLangURL }}" class="site-nav__link {{ if eq .Section "lexicon" }}is-active{{ end }}">
-          <img class="site-nav__icon" src="{{ "icons/lexicon.svg" | relURL }}" alt="" aria-hidden="true">
-          <span class="site-nav__label">词条</span>
-        </a>
-        <a href="{{ "/news/" | relLangURL }}" class="site-nav__link {{ if eq .Section "news" }}is-active{{ end }}">
-          <img class="site-nav__icon" src="{{ "icons/news.svg" | relURL }}" alt="" aria-hidden="true">
-          <span class="site-nav__label">新闻</span>
-        </a>
-        <a href="{{ "/categories/" | relLangURL }}" class="site-nav__link {{ if eq .Kind "taxonomyTerm" }}is-active{{ end }}">
-          <img class="site-nav__icon" src="{{ "icons/categories.svg" | relURL }}" alt="" aria-hidden="true">
-          <span class="site-nav__label">分类</span>
-        </a>
-        <a href="{{ "/allsis/" | relLangURL }}" class="site-nav__link {{ if eq .Section "allsis" }}is-active{{ end }}">
-          <img class="site-nav__icon" src="{{ "icons/allsis.svg" | relURL }}" alt="" aria-hidden="true">
-          <span class="site-nav__label">全女评审团</span>
-        </a>
-      {{ end }}
-    {{ partial "search-link.html" . }}
-    {{ partial "notification-button.html" . }}
-    </nav>
-    {{ if .IsHome }}
-        <nav class="reading-group-links" aria-label="小组介绍与加入">
-          <a href="{{ "rules/" | relLangURL }}">关于女议</a>
-          <a href="{{ "rules/" | relLangURL }}#七入组申请">入组须知</a>
-        </nav>
-    {{ end }}
   </div>
+  <section class="shell publication-info-panels" aria-labelledby="publication-about-title">
+    <div class="publication-about-heading">
+      <h2 id="publication-about-title" aria-live="polite" aria-atomic="true">关于文库</h2>
+      <button class="publication-about-switch" type="button" aria-controls="publication-about-content">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/>
+        </svg>
+        <span class="sr-only">切换至</span><span data-about-next>关于女议</span>
+      </button>
+    </div>
+    <div id="publication-about-content">
+      <div class="publication-about" id="publication-about-library">
+        {{ with site.Params.about }}<p>{{ . }}</p>{{ end }}
+        <a class="publication-contact" href="{{ site.Params.submitURL | default "/submission-guidelines/" | relLangURL }}">投稿与联系 <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="publication-about" id="publication-about-group" inert>
+        <p>本组成员认同并践行<span lang="en">radfem</span>主张。共治管理，鼓励所有人用发言代替赞来表达自己的态度，用行动代替观望与等待她人。</p>
+        <a class="publication-contact" href="{{ "rules/" | relLangURL }}">了解与入组 <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </section>
 </header>

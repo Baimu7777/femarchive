@@ -5,10 +5,19 @@
   if (!filters) return;
 
   const buttons = filters.querySelectorAll('button');
+  const more = filters.closest('.publication-catalog')?.querySelector('.publication-catalog-more');
+  if (!more) return;
+
+  const archiveURL = more.href;
   filters.hidden = false;
   filters.addEventListener('click', (event) => {
     const selected = event.target.closest('button');
     if (!selected) return;
+
+    const destination = new URL(archiveURL);
+    if (selected.value) destination.searchParams.set('category', selected.value);
+    more.href = destination.href;
+    more.setAttribute('aria-label', '查看更多' + selected.value + '文章');
 
     for (const button of buttons) {
       const active = button === selected;
@@ -54,6 +63,7 @@
     let walinePageviewModulePromise = null;
 
     const loadedCommentCounts = new WeakMap();
+    const replyBadgeTargets = new WeakMap();
     const readCountTarget = document.querySelector('[data-comment-read-count]');
     const commentThread = readCountTarget && document.querySelector('#waline');
     const visibleReplies = new Set();
@@ -62,7 +72,7 @@
     const commentReadKey = (target) => commentReadPrefix + target.dataset.path;
     const commentTimeKey = (target) => commentReadKey(target) + ':time';
     const commentCountKey = (target) => commentReadKey(target) + ':count';
-    const hasCommentActivity = (target) => /^\/(posts|lexicon)\//.test(target.dataset.path);
+    const hasCommentActivity = (target) => /^\/(posts|lexicon|news|figures)\//.test(target.dataset.path);
     const readStoredNumber = (key) => {
       try {
         const value = localStorage.getItem(key);
@@ -85,18 +95,12 @@
       }
       const now = Math.floor(Date.now() / 1000);
       const newPostLifetime = 7 * 24 * 60 * 60;
-      document.querySelectorAll('.reading-window [data-new-post-path]').forEach(label => {
+      document.querySelectorAll('[data-new-post-path]').forEach(label => {
         const published = Number(label.dataset.publishedAt);
         label.hidden = published > now || now - published >= newPostLifetime ||
           (readStoredNumber(postPrefix + label.dataset.newPostPath) ?? 0) >= published;
       });
       document.querySelectorAll('[data-update-path]').forEach(label => {
-        const title = label.closest('.reading-window .archive-card')?.querySelector('.archive-card__title');
-        if (title && label.parentElement !== title) {
-          label.setAttribute('aria-label', '正文更新');
-          label.textContent = '更新';
-          title.append(label);
-        }
         label.hidden = readStoredNumber(postPrefix + label.dataset.updatePath) >= Number(label.dataset.updateVersion);
       });
     };
@@ -197,12 +201,15 @@
       // A list restored after a search already carries the badge element.
       const sibling = container?.nextElementSibling;
       const existingBadge = sibling?.classList.contains('comment-unread-badge') ? sibling : null;
-      const badge = existingBadge || (container ? document.createElement('span') : null);
+      const badge = existingBadge || (container ? document.createElement('button') : null);
       if (badge && !existingBadge) {
         badge.className = 'comment-unread-badge';
+        badge.type = 'button';
         badge.hidden = true;
         container.after(badge);
       }
+
+      if (badge) replyBadgeTargets.set(badge, target);
 
       const state = {
         count: null,
@@ -233,6 +240,8 @@
 
     if (commentThread && 'IntersectionObserver' in window) {
       const observedReplies = new Set();
+      const requestedReply = Number(window.location.search && new URL(window.location.href).searchParams.get('reply'));
+      let replyLocated = false;
       const observer = new IntersectionObserver(entries => {
         for (const { target, isIntersecting } of entries) {
           if (isIntersecting && observedReplies.has(target)) visibleReplies.add(target);
@@ -249,6 +258,10 @@
           }
         }
         for (const reply of commentThread.querySelectorAll('.wl-time[data-comment-time]')) {
+          if (!replyLocated && requestedReply > 0 && Number(reply.dataset.commentTime) === requestedReply) {
+            replyLocated = true;
+            reply.scrollIntoView({ block: 'center' });
+          }
           if (observedReplies.has(reply)) continue;
           observedReplies.add(reply);
           observer.observe(reply);
@@ -263,11 +276,17 @@
     document.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const badge = event.target.closest('.comment-unread-badge:not([hidden])');
-      const card = badge?.closest('.archive-card__inner');
-      if (!card) return;
+      if (!badge) return;
+      const target = replyBadgeTargets.get(badge);
+      const href = badge.closest('.archive-card__inner')?.href || target?.dataset.articleUrl;
+      if (!href) return;
 
       event.preventDefault();
-      const destination = new URL(card.href);
+      const destination = new URL(href, window.location.href);
+      const latestReply = target && latestCommentTime(target);
+      if (Number.isSafeInteger(latestReply) && latestReply > 0) {
+        destination.searchParams.set('reply', String(latestReply));
+      }
       destination.hash = 'comments';
       window.location.assign(destination);
     });
@@ -353,9 +372,8 @@
         syncBadges();
       }).catch(() => {});
     }
-    const hasArticleCards = () => document.querySelector(
-      '.card-comment-count .waline-comment-count[data-path^="/posts/"], .card-comment-count .waline-comment-count[data-path^="/lexicon/"]'
-    );
+    const hasArticleCards = () => Array.from(document.querySelectorAll('.waline-comment-count'))
+      .some(target => target.closest('.card-comment-count') && hasCommentActivity(target));
     const resyncComments = () => {
       syncBadges();
       recordVisibleComments();
@@ -470,27 +488,17 @@
         <span class="waline-pageview-count" data-path="${escapeHtml(path)}">0</span>
       </span>`;
 
-    const buildChipRow = (item) => {
-      const chips = (item.categories || [])
-        .slice(0, 2)
-        .map((tag) => `<span class="chip chip--category">${escapeHtml(tag)}</span>`);
-
-      if (!chips.length) return '';
-      return `<div class="archive-chip-row">${chips.join('')}</div>`;
-    };
-
-    const buildTagRow = (item) => {
-      const tags = (item.tags || [])
-        .slice(0, 3)
-        .map((tag) => `<span class="chip chip--tag">#${escapeHtml(tag)}</span>`)
-        .join('');
-
-      return `<div class="archive-chip-row archive-chip-row--bottom">${tags}</div>`;
-    };
-
+    const categoriesFor = item => item.readingCategories || item.categories || [];
+    const directory = document.querySelector('.publication-directory');
+    const showPageviews = !directory || directory.querySelector('.card-pageview-count');
     const renderArchiveCard = (item) => {
       const summary = item.description || item.summary || String(item.content || '').slice(0, 120);
-      const author = item.author || '';
+      const author = escapeHtml(item.author || '');
+      const date = escapeHtml(item.date || '');
+      const categories = categoriesFor(item).slice(0, 2)
+        .map(category => `<span class="chip chip--category">${escapeHtml(category)}</span>`).join('');
+      const tags = (item.tags || []).slice(0, 3)
+        .map(tag => `<span class="chip chip--tag">#${escapeHtml(tag)}</span>`).join('');
 
       return `
         <article class="archive-card" data-filter-item data-filter-text="${escapeHtml([
@@ -498,26 +506,26 @@
           item.description,
           item.summary,
           item.content,
-          ...(item.categories || []),
+          ...categoriesFor(item),
           ...(item.tags || []),
         ].join(' '))}">
           <a class="archive-card__inner" href="${escapeHtml(item.url)}" aria-label="阅读：${escapeHtml(item.title)}">
             <div class="archive-card__head">
-              ${buildChipRow(item)}
+              ${!directory && categories ? `<div class="archive-chip-row">${categories}</div>` : ''}
               <div class="archive-card__meta">
-                <span>${escapeHtml(item.date || '')}</span>
-                <span>${escapeHtml(author)}</span>
+                ${directory
+                  ? `<span class="archive-card__author">${author}</span><span>${date}</span>`
+                  : `<span>${date}</span><span>${author}</span>`}
               </div>
             </div>
             <h3 class="archive-card__title">${escapeHtml(item.title)}</h3>
+            ${directory && (categories || tags) ? `<div class="archive-chip-row archive-card__tags">${categories}${tags}</div>` : ''}
             <p class="archive-card__summary">${escapeHtml(summary)}</p>
             <div class="archive-card__foot">
-              <div class="archive-card__foot-left">
-                ${buildTagRow(item)}
-              </div>
+              ${directory ? '' : `<div class="archive-card__foot-left"><div class="archive-chip-row archive-chip-row--bottom">${tags}</div></div>`}
               <div class="archive-card__foot-right">
-                ${renderCommentCount(item.url)}
-                ${renderPageviewCount(item.url)}
+                ${renderCommentCount(item.commentPath || item.url)}
+                ${showPageviews ? renderPageviewCount(item.commentPath || item.url) : ''}
                 <span class="archive-card__more">阅读全文 →</span>
               </div>
             </div>
@@ -531,9 +539,7 @@
     filterForms.forEach((form) => {
       const input = form.querySelector('input[type="search"]');
       const clearButton = form.querySelector('[data-search-clear]');
-      const categorySelect = document.documentElement.classList.contains('reading-interior')
-        ? form.querySelector('[data-post-category]')
-        : null;
+      const categorySelect = form.querySelector('[data-post-category]');
       const targetSelector = form.dataset.target;
       const emptySelector = form.dataset.empty;
       const paginationSelector = form.dataset.pagination;
@@ -610,7 +616,7 @@
       let activityMarkup = null;
       const items = Array.from(target.querySelectorAll('[data-filter-item]'));
       let browseLinks = items.map(item => item.querySelector('.archive-card__inner')?.getAttribute('href'));
-      let indexPromise = null;
+      const indexes = new Map();
       let latestRequest = 0;
 
       const refreshDynamicCounts = () => {
@@ -659,25 +665,39 @@
         refreshDynamicCounts();
       };
 
+      const getIndex = (url, timeout = 15000) => {
+        if (!indexes.has(url)) {
+          const request = fetch(url, { signal: AbortSignal.timeout(timeout) }).then(async (response) => {
+            if (!response.ok) {
+              throw new Error(`Archive index request failed: ${response.status}`);
+            }
+            const data = await response.json();
+            if (!Array.isArray(data)) throw new Error('Invalid archive index');
+            return data;
+          }).catch(error => {
+            indexes.delete(url);
+            throw error;
+          });
+          indexes.set(url, request);
+        }
+        return indexes.get(url);
+      };
+
+      const manifestURL = form.dataset.articleCardsUrl;
+      const getArticleCards = () => getIndex(manifestURL, 12000);
+
       const loadArticleActivity = async () => {
-        const manifestURL = form.dataset.articleCardsUrl;
         const limit = Number(form.dataset.articleLimit);
         const page = Number(form.dataset.articlePage);
         if (!manifestURL || !Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(page) || page < 1) return;
 
         try {
-          const signal = AbortSignal.timeout(12000);
-          const readJSON = async (url) => {
-            const response = await fetch(url, { signal });
-            if (!response.ok) throw new Error('Article activity unavailable');
-            return response.json();
-          };
           const [{ rankArticleCards }, cards, times] = await Promise.all([
             import('/js/article-activity.js'),
-            readJSON(manifestURL),
+            getArticleCards(),
             getCommentActivity(),
           ]);
-          if (!Array.isArray(cards) || !times || typeof times !== 'object' || Array.isArray(times)) return;
+          if (!times || typeof times !== 'object' || Array.isArray(times)) return;
 
           const start = (page - 1) * limit;
           const ranked = rankArticleCards(cards, times).slice(start, start + limit);
@@ -688,7 +708,7 @@
           activityMarkup = ranked.map(card => card.html).join('');
           // An activity refresh can arrive while the reader is using search.
           // Apply it to the browse view after they clear their query.
-          if (input.value.trim() || showingSearchResults) return;
+          if (input.value.trim() || categorySelect?.value || showingSearchResults) return;
           target.innerHTML = activityMarkup;
           refreshDynamicCounts();
         } catch {
@@ -696,29 +716,14 @@
         }
       };
 
-      const getIndex = async () => {
-        if (!indexUrl) return [];
-        if (!indexPromise) {
-          indexPromise = fetch(indexUrl).then((response) => {
-            if (!response.ok) {
-              throw new Error(`Search index request failed: ${response.status}`);
-            }
-            return response.json();
-          });
-        }
-        return indexPromise;
-      };
-
       const filterIndexedItems = (data, keyword) => {
         const lowerKeyword = keyword.toLowerCase();
         const category = categorySelect?.value;
-        const assignedPaths = categorySelect?.selectedOptions[0]?.dataset.articlePaths;
-        const assignedArticles = assignedPaths === undefined ? null : new Set(assignedPaths.split(' '));
 
         return data
           .filter((item) => {
             if (sectionFilter && item.section !== sectionFilter) return false;
-            if (category && !(assignedArticles?.has(item.url) ?? item.categories?.includes(category))) return false;
+            if (category && !categoriesFor(item).includes(category)) return false;
 
             if (taxonomyFilter && termFilter) {
               const values = Array.isArray(item[taxonomyFilter]) ? item[taxonomyFilter] : [];
@@ -733,7 +738,7 @@
               item.summary,
               item.content,
               item.author,
-              ...(item.categories || []),
+              ...categoriesFor(item),
               ...(item.tags || []),
             ]
               .join(' ')
@@ -766,7 +771,8 @@
         const hasLimit = initialSearchLimit > 0;
 
         if (useSearchPagination && hasLimit) {
-          const pageSize = initialSearchLimit;
+          const browsingCategory = categorySelect?.value && !input.value.trim();
+          const pageSize = browsingCategory ? Math.max(totalCount, 1) : initialSearchLimit;
           const totalPages = Math.max(Math.ceil(totalCount / pageSize), 1);
           currentSearchPage = Math.min(Math.max(currentSearchPage, 1), totalPages);
 
@@ -833,7 +839,20 @@
         refreshDynamicCounts();
       };
 
+      const searchError = document.createElement('p');
+      searchError.className = 'empty-state';
+      searchError.setAttribute('role', 'status');
+      searchError.hidden = true;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'search-page-btn';
+      retry.textContent = '重试';
+      searchError.append('暂时无法读取搜索结果。', retry);
+      if (indexUrl) target.after(searchError);
+      retry.addEventListener('click', () => applyIndexedFilter());
+
       const applyIndexedFilter = async () => {
+        searchError.hidden = true;
         const requestId = latestRequest + 1;
         latestRequest = requestId;
 
@@ -846,7 +865,24 @@
         setSearchingState(true);
 
         try {
-          const data = await getIndex();
+          // Browse using the same summaries, dates and read markers as the main archive.
+          // If a previous build's manifest is cached, fall back to the full index.
+          if (!keyword && manifestURL && categorySelect?.value) {
+            const cards = await getArticleCards().catch(() => null);
+            if (requestId !== latestRequest) return;
+            if (cards?.length && cards.every(card => Array.isArray(card?.readingCategories) && typeof card.html === 'string')) {
+              const matches = cards.filter(card => card.readingCategories.includes(categorySelect.value));
+              showingSearchResults = true;
+              hideSearchResultTools();
+              target.classList.remove('is-search-results');
+              target.innerHTML = matches.map(card => card.html).join('');
+              if (empty) empty.hidden = matches.length !== 0;
+              refreshDynamicCounts();
+              return;
+            }
+          }
+
+          const data = await getIndex(indexUrl);
           if (requestId !== latestRequest) return;
 
           currentSearchResults = filterIndexedItems(data, keyword);
@@ -856,9 +892,13 @@
             : currentSearchResults.length;
 
           renderLimitedSearchResults();
-        } catch (error) {
-          console.error('Indexed archive search failed:', error);
-          restoreOriginalList();
+        } catch {
+          if (requestId !== latestRequest) return;
+          showingSearchResults = true;
+          target.replaceChildren();
+          hideSearchResultTools();
+          if (empty) empty.hidden = true;
+          searchError.hidden = false;
         }
       };
 
@@ -883,7 +923,30 @@
       });
 
       input.addEventListener('input', handleFilterInput);
-      categorySelect?.addEventListener('change', handleFilterInput);
+      if (categorySelect) {
+        const category = new URLSearchParams(location.search).get('category');
+        if (category && Array.from(categorySelect.options).some(option => option.value === category)) {
+          categorySelect.value = category;
+          // Don't show the unfiltered first page while the category index loads.
+          showingSearchResults = true;
+          target.replaceChildren();
+        }
+
+        const heading = form.closest('.posts-main')?.querySelector('.interior-page-title');
+        const allPostsTitle = heading?.textContent;
+        const syncCategoryTitle = () => {
+          if (heading) heading.textContent = categorySelect.value || allPostsTitle;
+        };
+        syncCategoryTitle();
+        categorySelect.addEventListener('change', () => {
+          syncCategoryTitle();
+          const url = new URL(location.href);
+          if (categorySelect.value) url.searchParams.set('category', categorySelect.value);
+          else url.searchParams.delete('category');
+          history.replaceState(history.state, '', url);
+          handleFilterInput();
+        });
+      }
 
       const scrollToSearchResults = () => {
         if (form && typeof form.scrollIntoView === 'function') {
@@ -927,7 +990,7 @@
 
       syncClearButton();
       applyFilter();
-      if (form.dataset.articleCardsUrl) {
+      if (manifestURL) {
         loadArticleActivity();
         window.addEventListener('pageshow', (event) => {
           if (event.persisted) loadArticleActivity();
@@ -935,56 +998,20 @@
       }
     });
 
-    const mobileTocs = document.querySelectorAll('[data-mobile-toc]');
-
-    mobileTocs.forEach((wrap) => {
-      const toggle = wrap.querySelector('[data-mobile-toc-toggle]');
-      const panel = wrap.querySelector('.mobile-toc__panel');
-      const closers = wrap.querySelectorAll('[data-mobile-toc-close]');
-      const tocLinks = wrap.querySelectorAll('.mobile-toc__nav a');
-
-      if (!toggle || !panel) return;
-
-      const overlay = wrap.querySelector('.mobile-toc__overlay');
-      if (overlay) overlay.hidden = false;
-
-      const syncState = (isOpen) => {
-        wrap.classList.toggle('is-open', isOpen);
-        document.body.classList.toggle('mobile-toc-open', isOpen);
-        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        panel.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-        toggle.setAttribute('aria-label', isOpen ? '关闭文章目录' : '打开文章目录');
-      };
-
-      const closePanel = () => syncState(false);
-      const togglePanel = () => {
-        const isOpen = wrap.classList.contains('is-open');
-        syncState(!isOpen);
-      };
-      let lastTouchToggle = 0;
-
-      toggle.addEventListener('touchstart', (event) => {
-        lastTouchToggle = Date.now();
-        event.preventDefault();
-        togglePanel();
-      }, { passive: false });
-      toggle.addEventListener('click', (event) => {
-        if (Date.now() - lastTouchToggle < 500) {
-          event.preventDefault();
-          return;
-        }
-        togglePanel();
+    const interiorToc = document.querySelector('.reading-interior [data-interior-toc]');
+    if (interiorToc) {
+      interiorToc.addEventListener('click', (event) => {
+        if (event.target.closest('a')) interiorToc.open = false;
       });
-      closers.forEach((item) => item.addEventListener('click', closePanel));
-      tocLinks.forEach((link) => link.addEventListener('click', closePanel));
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && wrap.classList.contains('is-open')) {
-          closePanel();
-        }
+      document.addEventListener('click', (event) => {
+        if (!interiorToc.contains(event.target)) interiorToc.open = false;
       });
-    });
-
+      interiorToc.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !interiorToc.open) return;
+        interiorToc.open = false;
+        interiorToc.querySelector('summary').focus();
+      });
+    }
 
     const desktopSidebar = document.querySelector('.article-layout .sidebar-stack');
 

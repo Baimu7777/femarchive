@@ -1,33 +1,6 @@
 {{ define "main" }}
-  {{ $articleLimit := 6 }}
-  {{ $searchLimit := 5 }}
-  {{ $recentPages := (partial "sorted-articles.html" (where .Site.RegularPages "Section" "eq" "posts")) }}
-  {{ $newsPages := first 3 (sort (where .Site.RegularPages "Section" "eq" "news") "Date" "desc") }}
-  {{ $lexiconPages := slice }}
-  {{ with .Site.GetPage "section" "lexicon" }}
-    {{ $lexiconPages = first 3 (sort .RegularPages "Lastmod" "desc") }}
-  {{ end }}
-  {{ $figurePages := first 1 (sort (where .Site.RegularPages "Section" "eq" "figures") "Date" "desc") }}
-  {{ $figureSection := .Site.GetPage "section" "figures" }}
-  {{ $allsisSection := .Site.GetPage "section" "allsis" }}
-  {{ $allsisData := site.Data.allsis }}
-  {{ $allsisGroupURL := "https://www.douban.com/group/762437/" }}
-  {{ with $allsisData }}
-    {{ $allsisGroupURL = .groupUrl | default $allsisGroupURL }}
-  {{ end }}
-  {{ $motto := replace (.Site.Params.motto | default "我们的身体共振于同一个潮汐，我们的斗争永不止息。") "。" "" }}
-  {{ $mottoLines := split $motto "，" }}
-
   <div class="home-page">
     <section class="home-hero" aria-label="文库宣言" data-home-hero>
-      <div class="home-hero__inner home-hero__classic">
-        {{ if ge (len $mottoLines) 2 }}
-          <p class="home-hero__line">{{ index $mottoLines 0 }}</p>
-          <p class="home-hero__line">{{ index $mottoLines 1 }}</p>
-        {{ else }}
-          <p class="home-hero__line">{{ $motto }}</p>
-        {{ end }}
-      </div>
       <div class="home-hero__inner home-hero__reading">
         <h1 class="home-hero__line" id="home-principles-title">女权纲领</h1>
         <div class="home-hero__principles">
@@ -52,94 +25,53 @@
     </section>
 
     <div class="home-content" data-home-content>
+      <nav class="shell publication-home-nav" aria-label="文库栏目">
+        {{ partial "publication-preface.html" . }}
+        <details class="publication-index-menu">
+          <summary>索引</summary>
+          <div class="publication-index-menu__links">
+            <a href="#publication-editors-title"><small aria-hidden="true">01</small>编辑选读</a>
+            <a href="#publication-latest-title"><small aria-hidden="true">02</small>最新更新</a>
+            <a href="#publication-comments-title"><small aria-hidden="true">03</small>最新评论</a>
+            <a href="#home-index-posts"><small aria-hidden="true">04</small>文章</a>
+            <a href="#home-index-lexicon"><small aria-hidden="true">05</small>词条</a>
+            <a href="#home-index-news"><small aria-hidden="true">06</small>新闻</a>
+            <a href="#home-index-figures"><small aria-hidden="true">07</small>人物</a>
+            <a href="#feedback-title"><small aria-hidden="true">08</small>问题反馈</a>
+            <a href="{{ "downloads/" | relLangURL }}"><small aria-hidden="true">09</small>文库下载</a>
+          </div>
+        </details>
+        <div class="reading-top-tools publication-home-tools">
+          {{ partial "search-link.html" . }}
+          {{ partial "notification-button.html" . }}
+        </div>
+      </nav>
       {{ partial "header.html" . }}
 
       <div class="shell home-shell">
         {{ partial "publication-home.html" . }}
-        <section class="section-card section-card--allsis-banner" id="group-entrances" aria-labelledby="group-entrances-title">
-          <div class="allsis-banner">
-            <div class="allsis-banner__body">
-              <div class="allsis-banner__copy">
-                <h2 class="allsis-banner__title" id="group-entrances-title">全女共议组</h2>
-                <a class="allsis-entry allsis-entry--submit" href="{{ .Site.Params.submitURL | default "/submission-guidelines/" | relLangURL }}">
-                  <span class="allsis-entry__title">前往投稿</span>
-                </a>
-                <p class="allsis-banner__summary">𡣺眼观世界，锐语破泥障。铮铮婋雌志，天地任张狂。</p>
-              </div>
-
-              <nav class="allsis-banner__actions" aria-label="全女共议组入口">
-                <a class="allsis-entry" href="{{ with $allsisSection }}{{ .RelPermalink }}{{ else }}{{ "/allsis/" | relLangURL }}{{ end }}">
-                  <span class="allsis-entry__title">进入存档</span>
-                </a>
-                <a class="allsis-entry" href="{{ $allsisGroupURL }}" target="_blank" rel="noopener">
-                  <span class="allsis-entry__title">豆瓣新组</span>
-                </a>
-                <a class="allsis-entry" href="{{ "/rules/" | relLangURL }}">
-                  <span class="allsis-entry__title">入组必看</span>
-                </a>
-                <a class="allsis-entry" href="https://hermarks.feminism-nv.top/" target="_blank" rel="noopener">
-                  <span class="allsis-entry__title">文舆打分</span>
-                </a>
-              </nav>
-            </div>
-          </div>
-        </section>
-
-        <div class="shell publication-preface">
-          <p><span><em>反</em>孝、<em>反</em>阍，<em>反</em>育。</span><span><em>争</em>财产权、<em>争</em>政治权，<em>争</em>武力权。</span></p>
-        </div>
-        <div class="publication-info-panels">
-          <section class="shell publication-about" id="publication-about-library" aria-labelledby="publication-about-library-title">
-            <h2 id="publication-about-library-title">关于文库</h2>
-            {{ with site.Params.about }}<p>{{ . }}</p>{{ end }}
-          <p class="publication-contact">如需<strong>投稿或联系我们</strong>，请点击<a href="{{ site.Params.submitURL | default "/submission-guidelines/" | relLangURL }}">这里</a>。</p>
-          </section>
-          <section class="shell publication-about" id="publication-about-group" aria-labelledby="publication-about-group-title">
-            <h2 id="publication-about-group-title">关于女议</h2>
-            <p>本组成员认同并践行radfem主张。共治管理，鼓励所有人用发言代替赞来表达自己的态度，用行动代替观望与等待她人。</p>
-            <p class="publication-contact">如有意愿入组或了解我们，请点击<a href="{{ "rules/" | relLangURL }}">这里</a>。</p>
-          </section>
-        </div>
-        <nav class="shell publication-home-nav" aria-label="文库栏目">
-          <details class="publication-index-menu">
-            <summary>索引</summary>
-            <div class="publication-index-menu__links">
-              <a href="#publication-editors-title"><small aria-hidden="true">01</small>编辑选读</a>
-              <a href="#publication-latest-title"><small aria-hidden="true">02</small>最新更新</a>
-              <a href="#home-index-posts"><small aria-hidden="true">03</small>文章</a>
-              <a href="#home-index-lexicon"><small aria-hidden="true">04</small>词条</a>
-              <a href="#home-index-news"><small aria-hidden="true">05</small>新闻</a>
-              <a href="#home-index-figures"><small aria-hidden="true">06</small>人物</a>
-              <a href="#feedback-title"><small aria-hidden="true">07</small>问题反馈</a>
-            </div>
-          </details>
-        </nav>
 
         <script>
-          if (document.documentElement.classList.contains('reading-edition')) {
-            const header = document.querySelector('.home-content > .site-header');
-            const group = document.getElementById('group-entrances');
-            const tools = header.querySelector('.site-nav');
-            const topTools = document.createElement('div');
-            topTools.className = 'reading-top-tools publication-home-tools';
-            topTools.append(...tools.querySelectorAll('.library-search-link, .archive-notice-trigger'));
+          (() => {
             const navigation = document.querySelector('.publication-home-nav');
-            navigation.prepend(document.querySelector('.publication-preface'));
-            navigation.append(topTools);
-            header.before(navigation);
+            const header = document.querySelector('.home-content > .site-header');
             const indexMenu = navigation.querySelector('.publication-index-menu');
             const indexToggle = indexMenu.querySelector('summary');
-            for (const link of indexMenu.querySelectorAll('a')) {
-              const target = document.getElementById(link.hash.slice(1));
-              if (!target) {
-                link.remove();
-                continue;
+            document.addEventListener('DOMContentLoaded', () => {
+              for (const link of indexMenu.querySelectorAll('a[href^="#"]')) {
+                const target = document.getElementById(link.hash.slice(1));
+                if (!target) {
+                  link.remove();
+                  continue;
+                }
+                target.classList.add('publication-index-target');
+                if (target.matches('[role="tab"]')) {
+                  link.addEventListener('click', () => target.click());
+                }
               }
-              target.classList.add('publication-index-target');
-              link.addEventListener('click', () => { indexMenu.open = false; });
-            }
+            }, { once: true });
             document.addEventListener('click', event => {
-              if (!indexMenu.contains(event.target)) indexMenu.open = false;
+              if (!indexMenu.contains(event.target) || event.target.closest('a')) indexMenu.open = false;
             });
             document.addEventListener('keydown', event => {
               if (event.key !== 'Escape' || !indexMenu.open) return;
@@ -152,220 +84,54 @@
             };
             updateIndexOffset();
             new ResizeObserver(updateIndexOffset).observe(navigation);
-            const links = header.querySelector('.reading-group-links');
-            const panels = document.querySelector('.publication-info-panels');
-            header.append(panels);
-            links.replaceChildren();
-            const entries = Array.from(panels.querySelectorAll('.publication-about'), panel => {
-              const heading = panel.querySelector('h2');
-              const button = document.createElement('button');
-              button.type = 'button';
-              button.textContent = heading.textContent;
-              button.setAttribute('aria-controls', panel.id);
-              heading.classList.add('sr-only');
-              links.append(button);
-              return { button, panel };
+            const intro = header.querySelector('.publication-info-panels');
+            const title = intro.querySelector('h2');
+            const nextTitle = intro.querySelector('[data-about-next]');
+            const descriptions = intro.querySelectorAll('.publication-about');
+            intro.querySelector('button').addEventListener('click', () => {
+              for (const panel of descriptions) panel.toggleAttribute('inert');
+              [title.textContent, nextTitle.textContent] = [nextTitle.textContent, title.textContent];
             });
-            function showInfo(selected) {
-              for (const entry of entries) {
-                const active = entry === selected;
-                entry.panel.hidden = !active;
-                entry.button.setAttribute('aria-expanded', String(active));
-              }
-            }
-            for (const entry of entries) {
-              entry.button.addEventListener('click', () => showInfo(entry));
-            }
-            showInfo(entries[0]);
-            tools.hidden = true;
-            group.hidden = true;
-          }
+          })();
         </script>
-        <section class="home-grid publication-classic-grid">
-          <div class="home-main">
-            <section class="section-card section-card--latest">
-              <div class="section-heading">
-                <span class="section-heading__kicker">ARTICLES</span>
-                <div class="section-heading__row">
-                  <h2 class="section-heading__title">文章</h2>
-                  <a class="section-heading__more" href="{{ "/posts/" | relLangURL }}">更多 →</a>
-                </div>
-              </div>
 
-              <section class="list-filter home-search">
-                <form
-                  class="local-filter search-box"
-                  data-local-filter
-                  data-target="#homeLatestGrid"
-                  data-empty="#homeSearchEmpty"
-                  data-index-url="{{ "/index.json" | relLangURL }}"
-                  data-filter-section="posts"
-                  data-search-limit="{{ $searchLimit }}"
-                  data-search-step="{{ $searchLimit }}"
-                  data-article-cards-url="{{ "/posts/article-cards.json" | relLangURL }}"
-                  data-article-page="1"
-                  data-article-limit="{{ $articleLimit }}"
-                >
-                  <label class="sr-only" for="home-filter-input">搜索文章</label>
-                  <div class="search-box__field">
-                    <img class="search-box__icon" src="{{ "/icons/search.svg" | relLangURL }}" alt="" aria-hidden="true">
-                    <input id="home-filter-input" class="search-box__input" type="search" placeholder="搜索标题、摘要、标签" autocomplete="off">
-                    <button class="search-box__clear" type="button" data-search-clear aria-label="清空搜索" title="清空搜索" hidden>
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                        <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"/>
-                      </svg>
-                    </button>
-                  </div>
-                </form>
-              </section>
-
-              <div class="latest-grid home-search-results" id="homeLatestGrid">
-                {{ range $index, $page := first $articleLimit $recentPages }}
-                  {{ partial "card.html" (dict "page" $page "compact" (ge $index $articleLimit)) }}
-                {{ else }}
-                  <article class="entry-card entry-card--empty">
-                    <h3 class="entry-card__title">暂时还没有文章</h3>
-                    <p class="entry-card__summary">新文章发布后会显示在这里。</p>
-                  </article>
-                {{ end }}
-              </div>
-              <p id="homeSearchEmpty" class="empty-state" hidden>没有匹配的文章，换个关键词试试。</p>
-              <div class="latest-actions home-actions">
-                <a class="action-pill action-pill--solid" href="{{ "/posts/" | relLangURL }}">阅读全部</a>
-              </div>
-            </section>
-          </div>
-
-          <aside class="home-side">
-            <section class="section-card section-card--lexicon">
-              <div class="section-heading section-heading--compact">
-                <span class="section-heading__kicker">LEXICON</span>
-                <div class="section-heading__row">
-                  <h2 class="section-heading__title">词条</h2>
-                  <a class="section-heading__more" href="{{ "/lexicon/" | relLangURL }}">更多 →</a>
-                </div>
-              </div>
-              <div class="home-lexicon-list" data-home-lexicon-list>
-                {{ range $lexiconPages }}
-                  {{ partial "home-lexicon-card.html" . }}
-                {{ else }}
-                  <p class="empty-state">词条正在整理中。</p>
-                {{ end }}
-              </div>
-            </section>
-            {{ $lexiconCards := slice }}
-            {{ with .Site.GetPage "section" "lexicon" }}
-              {{ range sort .RegularPages "Lastmod" "desc" }}
-                {{ $lexiconCards = $lexiconCards | append (dict "url" .RelPermalink "commentPath" (.Params.comment_path | default .RelPermalink) "updatedAt" (mul .Lastmod.Unix 1000) "html" (partial "home-lexicon-card.html" .)) }}
-              {{ end }}
-            {{ end }}
-            <script type="application/json" data-home-lexicon-cards>{{ $lexiconCards | jsonify | safeJS }}</script>
-            <script type="module" src="{{ "/js/home-lexicon.js" | relURL }}?v={{ readFile "static/js/home-lexicon.js" | md5 }}"></script>
-            <section class="section-card section-card--news">
-              <div class="section-heading section-heading--compact">
-                <span class="section-heading__kicker">NEWS</span>
-                <div class="section-heading__row">
-                  <h2 class="section-heading__title">新闻</h2>
-                  <a class="section-heading__more" href="{{ "/news/" | relLangURL }}">更多 →</a>
-                </div>
-              </div>
-
-              <div class="news-stack">
-                {{ range $newsPages }}
-                  <article class="news-card news-card--stacked">
-                    <div class="news-card__date">{{ .Date.Format "01.02" }}</div>
-                    <div class="news-card__body">
-                      <h3 class="news-card__title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
-                      <p class="news-card__summary">
-                        {{ partial "preview-text.html" (dict "page" . "limit" 56) }}
-                      </p>
-                    </div>
-                  </article>
-                {{ else }}
-                  <article class="news-card news-card--stacked">
-                    <div class="news-card__date">—</div>
-                    <div class="news-card__body">
-                      <h3 class="news-card__title">暂时还没有新闻</h3>
-                      <p class="news-card__summary">新闻发布后会显示在这里。</p>
-                    </div>
-                  </article>
-                {{ end }}
-              </div>
-            </section>
-
-            <section class="section-card section-card--woman">
-              <div class="section-heading section-heading--compact">
-                <span class="section-heading__kicker">FIGURES</span>
-                <div class="section-heading__row">
-                  <h2 class="section-heading__title">人物</h2>
-                  <a class="section-heading__more" href="{{ with $figureSection }}{{ .RelPermalink }}{{ else }}{{ "/figures/" | relLangURL }}{{ end }}">更多 →</a>
-                </div>
-              </div>
-
-              {{ range $figurePages }}
-                <article class="woman-card">
-                  <a class="woman-card__inner" href="{{ .RelPermalink }}" aria-label="阅读：{{ .Title }}">
-                    <h3 class="woman-card__name">{{ .Title }}</h3>
-                    <p class="woman-card__summary">
-                      {{ partial "preview-text.html" (dict "page" . "limit" 120) }}
-                    </p>
-                  </a>
-                </article>
-              {{ else }}
-                <article class="woman-card">
-                  <h3 class="woman-card__name">暂时还没有人物</h3>
-                  <p class="woman-card__summary">人物介绍发布后会显示在这里。</p>
-                </article>
-              {{ end }}
-            </section>
-          </aside>
+        <section id="feedback" class="section-card">
+          <details>
+            <summary>
+              <h2 id="feedback-title">
+                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/>
+                  <path d="M8 9h8m-8 4h5"/>
+                </svg>
+                问题申报
+              </h2>
+            </summary>
+            <p>查看内容纠错和网站建议。</p>
+            <p class="report-selection-hint">选中页面文字，可复制或纠错。</p>
+            {{ partial "feedback-form.html" . }}
+          </details>
+          <a class="library-download-link" href="{{ "downloads/" | relLangURL }}">
+            {{ partial "download-icon.html" . }}文库下载
+          </a>
         </section>
-
         <script>
-          document.addEventListener('DOMContentLoaded', () => {
-            const switcher = document.getElementById('edition-switch');
-            const root = document.documentElement;
-            const isReading = root.classList.contains('reading-edition');
-            const updateSwitchLabel = () => {
-              const target = root.classList.contains('reading-edition') ? '经典版' : '新版';
-              switcher.title = '切换到' + target;
-              switcher.setAttribute('aria-label', '全女权，' + switcher.title);
-            };
-            updateSwitchLabel();
-            switcher.addEventListener('click', () => {
-              try {
-                localStorage.setItem('library-edition', isReading ? 'classic' : 'reading');
-                location.reload();
-              } catch {
-                return;
-              }
-            });
-          });
-        </script>
-        <section id="feedback" class="section-card"><h2 id="feedback-title">问题申报</h2><p>查看内容纠错和网站建议。</p><p class="report-selection-hint">选中页面文字，可复制或纠错。</p>{{ partial "feedback-form.html" . }}</section>
-        <script>
-          if (document.documentElement.classList.contains('reading-edition')) {
-            const feedback = document.getElementById('feedback');
-            const title = document.getElementById('feedback-title');
-            const details = document.createElement('details');
-            const summary = document.createElement('summary');
-            summary.append(title);
-            details.append(summary, ...feedback.childNodes);
-            feedback.append(details);
+          (() => {
+            const details = document.querySelector('#feedback > details');
+            const summary = details.querySelector('summary');
             function revealLinkedReport() {
               const hash = location.hash;
               const target = document.getElementById(hash.slice(1));
-              if (hash === '#feedback' || hash.startsWith('#report-') ||
+              if (hash.startsWith('#report-') ||
                   (target && details.contains(target) && !summary.contains(target))) {
                 details.open = true;
               }
             }
             revealLinkedReport();
             window.addEventListener('hashchange', revealLinkedReport);
-          }
+          })();
         </script>
-
       </div>
     </div>
   </div>
+  {{ partial "release-notice.html" . }}
 {{ end }}

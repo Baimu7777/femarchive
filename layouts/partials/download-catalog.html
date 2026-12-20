@@ -1,0 +1,34 @@
+{{- /* Only public articles and archives are downloadable. */ -}}
+{{- $items := slice -}}
+{{- $pages := slice -}}
+{{- range slice "posts" "lexicon" "news" "figures" "group-affairs" "allsis" -}}
+  {{- with site.GetPage (printf "/%s" .) -}}
+    {{- $pages = $pages | append .RegularPages.ByLastmod.Reverse -}}
+  {{- end -}}
+{{- end -}}
+{{- range $pages -}}
+  {{- if not .Draft -}}
+    {{- $kind := .Section -}}
+    {{- $groups := partial "reading-categories.html" . -}}
+    {{- if eq $kind "lexicon" -}}
+      {{- $groups = slice (.Params.initial | default "#") -}}
+      {{- if eq .Params.polarity "positive" -}}{{- $groups = $groups | append "女权立场" -}}{{- end -}}
+      {{- if eq .Params.polarity "negative" -}}{{- $groups = $groups | append "反女权立场" -}}{{- end -}}
+    {{- else if and (not $groups) (in (slice "news" "figures" "group-affairs") $kind) (not .Date.IsZero) -}}
+      {{- $groups = slice (.Date.Format "2006年01月") -}}
+    {{- end -}}
+    {{- $thread := "" -}}
+    {{- if and site.Params.comments.enable (ne .Params.comments false) -}}
+      {{- $thread = .Params.comment_path | default .RelPermalink -}}
+    {{- end -}}
+    {{- $items = $items | append (dict "url" .RelPermalink "kind" $kind "title" .Title "groups" $groups
+      "aliases" (.Params.aliases | default slice) "date" (cond .Lastmod.IsZero "" (.Lastmod.Format "2006-01-02")) "thread" $thread ) -}}
+  {{- end -}}
+{{- end -}}
+{{- range site.Data.allsis.items -}}
+  {{- if and (findRE "^/allsis/topics/[0-9]+/([0-9]+/)?$" .localUrl) (fileExists (printf "static%sindex.html" .localUrl)) -}}
+    {{- $items = $items | append (dict "url" .localUrl "kind" "allsis" "title" .title "groups" (slice .series)
+      "date" (substr (.createdAtDisplay | default .savedAtDisplay) 0 10) "parts" (.pages | default 1)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $items -}}

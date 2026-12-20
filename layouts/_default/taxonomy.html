@@ -16,7 +16,7 @@
 
         <section class="list-filter">
           <form
-            class="local-filter"
+            class="local-filter search-box"
             data-local-filter
             data-target="#taxonomyGrid"
             data-empty="#taxonomyEmpty"
@@ -27,7 +27,7 @@
             {{ if eq (.Data.Singular | default "") "category" }}data-filter-section="posts"{{ end }}
           >
             <label class="sr-only" for="taxonomy-filter-input">筛选分类聚合页</label>
-            <input id="taxonomy-filter-input" type="search" placeholder="搜索标题、摘要、标签">
+            {{ partial "archive-search-field.html" (dict "id" "taxonomy-filter-input" "placeholder" "搜索标题、摘要、分类、标签") }}
           </form>
         </section>
 

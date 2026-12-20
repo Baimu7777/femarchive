@@ -182,7 +182,6 @@ async function mountHome(root){
     more.hidden=!expanded||!pending;
     editCandidates.forEach(({button})=>{button.hidden=ownership.get(button.dataset.reportReply)!==true;});
     showOwnedEdits();
-    requestAnimationFrame(()=>{for(const item of list.querySelectorAll('.report-item')){if(item.closest('[hidden]'))continue;const text=item.querySelector('.report-item__text'),toggle=item.querySelector('.report-item__expand');if(toggle.getAttribute('aria-expanded')!=='true')toggle.hidden=text.scrollHeight<=text.clientHeight+1;}});
   }
   expand.addEventListener('click',()=>{expanded=!expanded;updateVisibility();});
   const lookup=new Map(catalog.map(source=>[source.path,source]));
@@ -208,7 +207,7 @@ async function mountHome(root){
       if(parentFloor!=null){
         const targetLink=document.createElement('a');
         targetLink.href=`#report-${encodeURIComponent(JSON.stringify([node.parent.path,node.parent.id]))}`;
-        targetLink.textContent=`回复 ${parentFloor===0?'主楼':`${parentFloor} 楼`}`;
+        targetLink.textContent=parentFloor===0?'查看主楼':`查看第 ${parentFloor} 楼`;
         context.append(targetLink);
       }else{
         const missing=document.createElement('small');missing.textContent='回复对象暂不可见';context.append(missing);
@@ -236,8 +235,7 @@ async function mountHome(root){
     }
     const text=document.createElement('p');text.className='report-item__text';text.id=`report-text-${++sequence}`;
     text.textContent=body;item.append(text);
-    const toggle=document.createElement('button');toggle.type='button';toggle.className='report-item__expand';toggle.textContent='展开全文';toggle.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',text.id);
-    toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));text.classList.toggle('is-expanded',open);toggle.textContent=open?'收起':'展开全文';});item.append(toggle);
+    text.classList.add('is-expanded');
     const footer=document.createElement('div');
     footer.className='report-item__meta';
     item.append(footer);
@@ -248,7 +246,7 @@ async function mountHome(root){
       const reply=document.createElement('button');
       reply.type='button';
       reply.className='report-item__reply-action';
-      reply.textContent='回应';
+      reply.textContent='写回应';
       reply.dataset.reportReply=JSON.stringify([source.path,node.id]);
       reply.setAttribute('aria-expanded','false');
       reply.addEventListener('click',()=>openReply(item,reply,source,node));
@@ -266,25 +264,7 @@ async function mountHome(root){
         editCandidates.push({button:editButton,id:node.id,path:reportPath(source.path)});
       }
     }
-    if (!isReply && document.documentElement.classList.contains('reading-edition')) {
-      item.classList.add('report-item--compact');
-      const details = document.createElement('button');
-      details.type = 'button';
-      details.className = 'report-item__details';
-      details.textContent = '查看详情';
-      details.setAttribute('aria-expanded', 'false');
-      details.addEventListener('click', () => {
-        const compact = item.classList.toggle('report-item--compact');
-        details.textContent = compact ? '查看详情' : '收起详情';
-        details.setAttribute('aria-expanded', String(!compact));
-        requestAnimationFrame(() => {
-          toggle.hidden = text.scrollHeight <= text.clientHeight + 1;
-        });
-      });
-      item.append(details);
-    }
     target.append(item);
-    requestAnimationFrame(()=>{toggle.hidden=text.scrollHeight<=text.clientHeight+1;});
     if(node.replies.length){const replies=document.createElement('section');replies.className='report-replies';replies.setAttribute('aria-label','申报回应');item.append(replies);for(const child of node.replies)renderItem(child,source,replies,true,floors);}
   }
   let editCandidates=[];
@@ -321,13 +301,40 @@ async function mountHome(root){
     try{localStorage.setItem(key,JSON.stringify({version:1,time:Date.now(),catalog:JSON.stringify(catalog),sources,records}));}catch{}
   }
   if(cached){sources=cached.sources.map(x=>({...lookup.get(x.path),page:x.page,total:x.total}));records=cached.records;draw();}
-  async function load(reset=false){
+  // An ordinary index jump leaves feedback collapsed. A reply notification
+  // names the exact page and reply, using the same anchor as renderItem.
+  let linkedReport=null, observer;
+  function revealReport(){
+    const item=linkedReport && document.getElementById(linkedReport.hash.slice(1));
+    if(!item || !list.contains(item))return false;
+    linkedReport=null;
+    const panel=root.closest('details');
+    if(panel)panel.open=true;
+    if(item.closest('[hidden]')){expanded=true;updateVisibility();}
+    item.tabIndex=-1;
+    item.focus({preventScroll:true});
+    item.scrollIntoView({block:'center'});
+    return true;
+  }
+  function followReport(){
+    linkedReport=null;
+    const hash=location.hash;
+    if(!hash.startsWith('#report-'))return;
+    try{
+      const pair=JSON.parse(decodeURIComponent(hash.slice('#report-'.length)));
+      if(!Array.isArray(pair)||pair.length!==2||!lookup.has(pair[0])||typeof pair[1]!=='string')return;
+      linkedReport={hash,path:pair[0]};
+    }catch{return;}
+    observer?.disconnect();
+    if(!revealReport()&&!loading)load(true);
+  }
+  async function load(reset=false,onlyPath=null){
     if(loading){if(reset)pendingRefresh=true;return;}
     loading=true;more.disabled=true;
     if(!records.length)status.textContent='正在读取申报…';
     else if(status.textContent.endsWith('暂时无法读取。'))status.textContent='';
+    let failed=false;
     try{
-      let failed=false;
       const previousSources=new Map(sources.map(source=>[source.path,source]));
       const nextSources=reset?[]:sources.map(source=>({...source}));
       let nextRecords=reset?[]:[...records];
@@ -354,7 +361,7 @@ async function mountHome(root){
           }
         }
       }
-      const pending=nextSources.filter(source=>source.page<=source.total);
+      const pending=nextSources.filter(source=>source.page<=source.total && (onlyPath===null||source.path===onlyPath));
       for(let offset=0;offset<pending.length;offset+=4){
         await Promise.all(pending.slice(offset,offset+4).map(async source=>{
           try{
@@ -363,7 +370,7 @@ async function mountHome(root){
             const data=await request(root.dataset.server,query);
             if(!Array.isArray(data?.data))throw Error('Incomplete report page');
             const entries=data.data.map(comment=>({comment,path:source.path}));
-            source.total=data.totalPages;
+            source.total=entries.length && Number.isSafeInteger(data.totalPages) ? data.totalPages : source.page;
             if(reset&&source.page===1)nextRecords=nextRecords.filter(record=>record.path!==source.path);
             source.page++;
             nextRecords.push(...entries);
@@ -379,16 +386,31 @@ async function mountHome(root){
       if(failed)status.textContent=records.length?'部分申报暂时无法读取。':'申报暂时无法读取，请稍后再来。';
       else saveCache();
     }catch{
+      failed=true;
       status.textContent='申报暂时无法读取，请稍后再来。';
+    }finally{loading=false;more.disabled=false;}
+    if(pendingRefresh){pendingRefresh=false;load(true);return;}
+    if(linkedReport && !revealReport()){
+      const source=sources.find(row=>row.path===linkedReport.path);
+      if(!failed && source && source.page<=source.total){
+        // Continue just this thread's source, never every other archive page.
+        load(false,source.path);
+      }else{
+        linkedReport=null;
+        if(!failed)status.textContent='暂时找不到这条申报回应。';
+        status.scrollIntoView({block:'center'});
+      }
     }
-    finally{loading=false;more.disabled=false;if(pendingRefresh){pendingRefresh=false;load(true);}}
   }
   more.addEventListener('click',()=>load(false));document.addEventListener('feedback-submitted',()=>load(true));
-  if(!cached?.fresh){
+  window.addEventListener('hashchange',followReport);
+  window.addEventListener('archive-report-jump',followReport);
+  followReport();
+  if(!loading && !cached?.fresh){
     if(location.hash==='#feedback'||!('IntersectionObserver' in window)){
       load(true);
     }else{
-      const observer=new IntersectionObserver(entries=>{
+      observer=new IntersectionObserver(entries=>{
         if(entries.some(entry=>entry.isIntersecting)){
           observer.disconnect();
           load(true);

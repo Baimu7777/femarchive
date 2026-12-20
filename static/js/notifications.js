@@ -1,7 +1,8 @@
-import {updatePublicState,safeNoticeURL,sessionWanted,wantSession} from './notification-state.js';
+import {updatePublicState,safeNoticeURL,sessionWanted,wantSession} from './notification-state.js?v=2';
 const dialog=document.querySelector('[data-notice-dialog]');
 if(dialog){
  const list=dialog.querySelector('[data-notice-list]'),status=dialog.querySelector('[data-notice-status]'),unread=dialog.querySelector('[data-notice-unread]'),all=dialog.querySelector('[data-notice-read-all]'),more=dialog.querySelector('[data-notice-more]');
+ const helpNotes=dialog.querySelectorAll('[data-notice-help]');
  const publicKey='archive-notice-updates:v1';
  const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
  const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
@@ -19,9 +20,16 @@ if(dialog){
  function rows(){return tab==='updates'?(updates?.items||[]):personal.items;}
  async function mark(id){if(marking.has(id))return;if(tab==='updates'){updates.items=updates.items.map(x=>x.id===id?{...x,read:true}:x);write(publicKey,updates);render();return;}marking.add(id);try{await api('',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({id})});const wasUnread=personal.items.some(x=>x.id===id&&!x.read);personal.items=personal.items.map(x=>x.id===id?{...x,read:true}:x);if(wasUnread)personal.unread=Math.max(0,personal.unread-1);if(scope)write('archive-notice-inbox:'+scope,personal);render();}catch(e){status.textContent=e.message;}finally{marking.delete(id);}}
  function render(){
+  for(const note of helpNotes)note.hidden=note.dataset.noticeHelp!==tab;
   badges();const items=rows();list.replaceChildren();const count=tab==='updates'?publicUnread():personal.unread;unread.textContent=tab==='personal'?(!enabled?'互动通知尚未启用':!personalReady?'正在更新通知':`${count} 条未读`):`${count} 条未读`;all.disabled=!count||busy||(tab==='personal'&&!personalReady);more.hidden=tab!=='personal'||!nextCursor;
   status.textContent=tab==='personal'&&!enabled?'互动通知暂未启用。你可以在“文库更新”中查看新内容提醒。':error||(tab==='personal'&&!personalReady?'正在读取互动通知…':items.length?'':'暂时没有通知。');
-  for(const item of items){const li=document.createElement('li');li.classList.toggle('is-unread',!item.read);const button=document.createElement('button');button.type='button';button.className='archive-notice-item';button.setAttribute('aria-expanded',String(expandedId===tab+':'+item.id));const title=document.createElement('strong');title.textContent=item.title;const time=document.createElement('time');time.textContent=new Date(item.time).toLocaleString('zh-CN');const message=document.createElement('span');message.className='archive-notice-message';message.textContent=item.message;button.append(title,time,message);li.append(button);const href=safeNoticeURL(item.href);if(href){const link=document.createElement('a');link.className='archive-notice-source';link.href=href;link.textContent='查看内容 →';link.hidden=expandedId!==tab+':'+item.id;link.addEventListener('click',()=>dialog.close());li.append(link);button.addEventListener('click',()=>{const open=button.getAttribute('aria-expanded')!=='true';expandedId=open?tab+':'+item.id:null;button.setAttribute('aria-expanded',String(open));link.hidden=!open;if(!item.read)mark(item.id);});}list.append(li);}
+  for(const item of items){const li=document.createElement('li');li.classList.toggle('is-unread',!item.read);const button=document.createElement('button');button.type='button';button.className='archive-notice-item';button.setAttribute('aria-expanded',String(expandedId===tab+':'+item.id));const title=document.createElement('strong');title.textContent=item.title;const time=document.createElement('time');time.textContent=new Date(item.time).toLocaleString('zh-CN');const message=document.createElement('span');message.className='archive-notice-message';message.textContent=item.message;button.append(title,time,message);li.append(button);const href=safeNoticeURL(item.href);if(href){const link=document.createElement('a');link.className='archive-notice-source';link.href=href;link.textContent='查看内容 →';link.hidden=expandedId!==tab+':'+item.id;link.addEventListener('click',event=>{
+    dialog.close();
+    if(link.hash.startsWith('#report-') && link.href===location.href){
+     event.preventDefault();
+     window.dispatchEvent(new Event('archive-report-jump'));
+    }
+   });li.append(link);button.addEventListener('click',()=>{const open=button.getAttribute('aria-expanded')!=='true';expandedId=open?tab+':'+item.id:null;button.setAttribute('aria-expanded',String(open));link.hidden=!open;if(!item.read)mark(item.id);});}list.append(li);}
  }
  async function refresh(force=false,before=null){
   if(busy||document.visibilityState==='hidden'||(!force&&Date.now()-lastCheck<CHECK_EVERY))return;busy=true;lastCheck=Date.now();

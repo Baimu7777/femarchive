@@ -140,7 +140,7 @@ date: 2026-06-08
 
 可以在notion里面写作，写完之后全选复制到VScode内，会自带md格式。
 
-写作格式、插入图片、链接、引用、卡片或折叠内容时，可以跳到 [Markdown、图片与短代码](#5-按需查阅markdown图片与短代码)。
+写作格式、插入图片、链接、引用、卡片或折叠内容时，可以跳到 [Markdown、图片与短代码](#markdown-guide)。
 
 正文写完后，按：
 
@@ -418,9 +418,9 @@ license: "该作品版权归原作者所有。"
 | `draft` | 是否为草稿 | `true` 表示不共开；`false` 表示可发布 |
 | `comments` | 是否显示页面底部的在线评论区 | `true` 开启；`false` 关闭 |
 | `author` | 作者 | 可以填写普通文字，也可以填写 Markdown 链接 |
-| `categories` | 大类 | [分类](#43-网站现有的普通文章分类categories) |
+| `categories` | 大类 | [分类](#categories) |
 | `tags` | 更细的关键词 | 可以填写多个，随意定义，也可以参考以前文章 |
-| `related_reading` | 手动添加相关文章 | [每行填写一篇站内文章的路径](#46-怎样设置相关文章related-reading)，可留空 |
+| `related_reading` | 手动添加相关文章 | [每行填写一篇站内文章的路径](#related-reading)，可留空 |
 | `original_url` | 原文链接 | 转载或归档文章建议填写 |
 | `original_date` | 原文首次发布日期 | 与网站收录日期不同，可留空 |
 | `license` | 版权说明 | 默认写“该作品版权归原作者所有。”，按实际情况调整 |
@@ -611,7 +611,7 @@ build:
 
 ---
 
-# 5. Markdown、图片与短代码
+# 5. Markdown、图片与短代码 {#markdown-guide}
 
 遇到具体需求时，直接找到对应小节即可。
 
@@ -895,7 +895,6 @@ static/images/posts/20260608-example-01.webp
   site="网站名称"
   title="链接标题"
   desc="一句话说明"
-  image="/images/posts/20260608-example-01.webp"
 >}}
 
 ### 5.4.9 星级评分：`rating`

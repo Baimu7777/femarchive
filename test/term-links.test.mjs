@@ -11,7 +11,7 @@ const check = (name, fn) => test(name, { skip: !modules }, fn);
 function setup() {
   const remote = gitService(), objects = memoryObjects();
   const repository = modules[1].createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
-  return { remote, objects, repository, receive: modules[0].createReceiver({ token, repository, receipts: modules[2].createReceipts(objects), catalog }) };
+  return { remote, objects, repository, receive: modules[0].createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts: modules[2].createReceipts(objects), catalog }) };
 }
 const publish = (s, value, key) => s.receive(request('publish', value, key));
 const batch = (s, items, key) => s.receive(request('publish-batch', { version: 1, confirmed: true, items }, key));

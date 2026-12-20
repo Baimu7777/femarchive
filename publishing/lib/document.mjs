@@ -20,7 +20,7 @@ export const DISCUSSION_TITLE = '评论交流区';
 export const WITHDRAWN_PARENT_LABEL = '回复内容已删除';
 const INDEX_LETTERS = new Set(['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '⚑']);
 // A day, or a day and a time with its offset: what Hugo sorts and shows.
-const NEWS_DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
+const NEWS_DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/;
 /** How a news source reads on the public page: its name linked, the name
  *  alone, or the bare link. The theme renders the stored value as Markdown. */
 export function newsSource(name, url) {
@@ -48,15 +48,17 @@ export function validateArticle(value, catalog) {
   if ('relatedTerms' in value && (!strings(value.relatedTerms, 50, 100) || value.relatedTerms.some(term => !value.tags.includes(term)))) fail();
   if ('replaceTags' in value && typeof value.replaceTags !== 'boolean') fail();
   if ('presentation' in value && !PRESENTATIONS.includes(value.presentation)) fail();
-  if ('section' in value && !['posts', 'news', 'figures'].includes(value.section)) fail();
+  if ('section' in value && !['posts', 'group-affairs', 'news', 'figures'].includes(value.section)) fail();
+  const article = value.section === 'posts' || value.section === 'group-affairs';
+  if (value.section === 'group-affairs' && value.categories.length) fail();
   // News items and figures carry a date and a named source instead of an
   // author and categories; the article fields stay off them so nothing is
   // applied by accident.
   if (datedSection(value.section)) {
     if (value.categories.length || 'replaceCategories' in value || (value.presentation ?? 'article') !== 'article' || value.comments.length) fail();
   } else if ('publishDate' in value || 'sourceName' in value) fail();
-  if ('replaceCategories' in value && (value.replaceCategories !== true || value.section !== 'posts')) fail();
-  if ('publishDate' in value && !NEWS_DATE.test(value.publishDate)) fail();
+  if ('replaceCategories' in value && (value.replaceCategories !== true || !article)) fail();
+  if ('publishDate' in value && (typeof value.publishDate !== 'string' || !NEWS_DATE.test(value.publishDate))) fail();
   if ('sourceName' in value && (!text(value.sourceName, 200, true) || /[\r\n\[\]()]/.test(value.sourceName))) fail();
   if ('initial' in value && !INDEX_LETTERS.has(value.initial)) fail();
   if ('polarity' in value && !['positive', 'negative', 'unmarked'].includes(value.polarity)) fail();
@@ -68,7 +70,7 @@ export function validateArticle(value, catalog) {
   // Card/reply structure belongs to the threaded article layout only. Every
   // other publication keeps the exact shape it had before.
   if (value.presentation === 'threaded') {
-    if (value.section !== 'posts') fail();
+    if (!article) fail();
     if (!Array.isArray(value.commentKinds) || value.commentKinds.length !== value.comments.length || !value.commentKinds.every(kind => COMMENT_KINDS.includes(kind))) fail();
     if (!Array.isArray(value.commentOrphans) || value.commentOrphans.length !== value.comments.length || !value.commentOrphans.every(flag => typeof flag === 'boolean')) fail();
     if (value.commentOrphans.some((flag, index) => flag && value.commentKinds[index] !== 'reply')) fail();
@@ -434,6 +436,11 @@ export function writeDocument(value, body, previous, plan) {
   // before one of them existed gains it on the next update; everything else
   // in the front matter belongs to the website and must come through intact.
   const managed = { title: value.title };
+  // Collected comments are stored after the body. Compare the same article
+  // portion the editor reads, even when the chosen comment layout changes.
+  if (plan.date && mainText(document.body, document.metadata.publication_layout) !== mainText(body, value.presentation)) {
+    managed.lastmod = plan.date;
+  }
   if ('author' in value) managed.author = value.author;
   if ('license' in value) managed.license = value.license;
   if (value.replaceTags === true) managed.tags = value.tags;
@@ -484,10 +491,18 @@ export function articleURL(origin, id, metadata, section = "lexicon") {
   if (url.origin !== origin || url.username || url.password) fail(409);
   return url.href;
 }
+function mainText(raw, mode) {
+  const body = raw.replace(/\r\n/g, '\n').replace(/^\n+|\n+$/g, '');
+  if (!PRESENTATIONS.includes(mode) || !body.includes(discussionMarker(mode))) return body;
+  return discussionFields({ body, metadata: { publication_layout: mode } }).body;
+}
+function discussionMarker(mode) {
+  return mode === 'discussion' ? '<p class="douban-comments-title">讨论摘录</p>' : footerMarker(mode);
+}
 function discussionFields(document) {
   const fallback = { body: document.body, comments: [] }, mode = document.metadata.publication_layout;
   if (!PRESENTATIONS.includes(mode)) return fallback;
-  const marker = mode === 'discussion' ? '<p class="douban-comments-title">讨论摘录</p>' : footerMarker(mode);
+  const marker = discussionMarker(mode);
   const start = document.body.indexOf(marker);
   if (start === -1) {
     // A legacy plain article can still be edited as body. Structured website
@@ -649,6 +664,10 @@ export function newsFields(metadata) {
   const date = metadata.date instanceof Date ? metadata.date.toISOString() : typeof metadata.date === 'string' ? metadata.date.trim() : '';
   return { ...(date ? { publishDate: date } : {}), ...readNewsSource(metadata.original_url) };
 }
+export function articleAuthor(metadata, section) {
+  if (text(metadata.author, 200, true)) return metadata.author;
+  return datedSection(section) ? undefined : '豆瓣-女议组';
+}
 export function articleFields(document, section) {
   const discussion = discussionFields({ ...document, body: recoverBodyLayouts(document.body) });
   // A missing boundary is also a website edit. Do not remove recognizable
@@ -657,7 +676,7 @@ export function articleFields(document, section) {
   return {
     ...(PRESENTATIONS.includes(document.metadata.publication_layout) ? { presentation: document.metadata.publication_layout } : {}),
     title: text(document.metadata.title, 300) ? document.metadata.title : '',
-    author: text(document.metadata.author, 200, true) ? document.metadata.author : '豆瓣-女议组',
+    author: articleAuthor(document.metadata, section),
     date: document.metadata.date instanceof Date ? document.metadata.date.toISOString() : text(document.metadata.date, 100, true) ? document.metadata.date : '',
     license: text(document.metadata.license, 300, true) ? document.metadata.license : '该作品版权归原作者所有。',
     html: sanitizeHtml(figuresToCaptions(marked.parse(discussion.body, { async: false })), {

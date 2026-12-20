@@ -4,7 +4,7 @@ const mac=(secret,text)=>createHmac('sha256',secret).update(text).digest('hex');
 export function canonical(x){if(Array.isArray(x))return '['+x.map(canonical).join(',')+']';if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}';return JSON.stringify(x);}
 export const signEvent=(secret,time,payload)=>mac(secret,time+'.'+canonical(payload));
 function equal(a,b){return typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));}
-export function validPath(path){return typeof path==='string'&&path.length<300&&!path.includes('..')&&/^\/(?:feedback\/(?:posts\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)?|posts\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)$/u.test(path);}
+export function validPath(path){return typeof path==='string'&&path.length<300&&!path.includes('..')&&/^\/(?:feedback\/(?:posts\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)?|(?:posts|group-affairs)\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)$/u.test(path);}
 const safeId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(x);
 const plain=(x,n)=>typeof x==='string'?x.replace(/<[^>]*>/g,'').slice(0,n):'';
 // A free first line of defence: a fixed window per warm instance, no storage
@@ -20,7 +20,27 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
  const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff',...headers}});
  function identity(cookie){const token=(cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('archive_notice='))?.slice(15);if(!token)return null;const [id,signature]=token.split('.');return /^[a-f0-9-]{36}$/.test(id||'')&&equal(mac(secret,id),signature)?digest(id):null;}
  async function mutate(key,fn){for(let i=0;i<8;i++){const record=await store.read(key);const next=fn(structuredClone(record?.value??null));if(next===null)return record?.value;if(await store.write(key,next,record?.etag??null))return next;}throw Error('conflict');}
- async function bind(cookie,{id,path}){if(!configured)throw Error('disabled');const owner=identity(cookie);if(!owner||!safeId(String(id))||!validPath(path))throw Error('invalid binding');const key='bindings/'+digest(String(id));await mutate(key,old=>{if(old&&(old.owner!==owner||old.path!==path))throw Error('binding conflict');return old||{owner,path};});}
+ // The approved hook can run before the submitter receives the comment ID.
+ // Reconcile only the newly bound author's own inbox. Direct replies from
+ // outside the bridge have no binding and must still reach the parent.
+ async function removeSelfReply(owner,childKey){
+  await mutate('inboxes/'+owner,box=>{
+   if(!box?.items.some(item=>item.childKey===childKey))return null;
+   box.items=box.items.filter(item=>item.childKey!==childKey);
+   return box;
+  });
+ }
+ async function bind(cookie,{id,path}){
+  if(!configured)throw Error('disabled');
+  const owner=identity(cookie);
+  if(!owner||!safeId(String(id))||!validPath(path))throw Error('invalid binding');
+  const childKey=digest(String(id));
+  await mutate('bindings/'+childKey,old=>{
+   if(old&&(old.owner!==owner||old.path!==path))throw Error('binding conflict');
+   return old||{owner,path};
+  });
+  await removeSelfReply(owner,childKey);
+ }
  async function owns(cookie,{id,path}){
   const owner=configured&&identity(cookie);
   if(!owner||!safeId(id)||!validPath(path))return false;
@@ -31,14 +51,19 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
   if(!safeId(payload.id)||!safeId(String(payload.commentId))||!safeId(String(payload.parentId))||!validPath(payload.path))return json({error:'事件格式无效。'},400);
   const parent=await store.read('bindings/'+digest(String(payload.parentId)));
   if(!parent||parent.value.path!==payload.path)return json({ok:true,delivered:false});
-  const child=await store.read('bindings/'+digest(String(payload.commentId)));
+  const childKey=digest(String(payload.commentId));
+  const child=await store.read('bindings/'+childKey);
   if(child?.value.owner===parent.value.owner)return json({ok:true,delivered:false});
   const owner=parent.value.owner,eventId=digest(payload.id+'|'+payload.commentId+'|'+payload.parentId+'|'+payload.path),delivery='delivered/'+eventId;
   if(await store.read(delivery))return json({ok:true});
   await mutate('inboxes/'+owner,box=>{box||={seq:0,items:[]};if(box.items.some(x=>x.eventId===eventId))return null;
    if(box.items.length>=500){const readIndex=box.items.findIndex(x=>x.read);if(readIndex<0)throw Error('inbox full');box.items.splice(readIndex,1);}
-   const report=payload.path.startsWith('/feedback/');const href=report?'/#feedback':payload.path+'#comments';
-   box.items.push({id:++box.seq,eventId,kind:report?'report-reply':'comment-reply',title:report?'你的申报有新回应':'你的评论有新回复',message:plain(payload.text,600),href,time:now(),read:false});return box;});
+   const report=payload.path.startsWith('/feedback/');
+   const page=payload.path.slice('/feedback'.length);
+   const href=report?'/#report-'+encodeURIComponent(JSON.stringify([page==='/'?'':page,String(payload.commentId)])):payload.path+'#comments';
+   box.items.push({id:++box.seq,eventId,...(!child?{childKey}:{}),kind:report?'report-reply':'comment-reply',title:report?'你的申报有新回应':'你的评论有新回复',message:plain(payload.text,600),href,time:now(),read:false});return box;});
+  // A concurrent bind can finish between the first lookup and the inbox write.
+  if(!child&&(await store.read('bindings/'+childKey))?.value.owner===owner)await removeSelfReply(owner,childKey);
   await store.write(delivery,{time:now()},null);return json({ok:true});
  }
  // `ip` is the address the platform vouches for, or null where there is none
@@ -65,7 +90,7 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
    const owner=identity(req.headers.get('cookie'));if(!owner)return json({error:'通知身份已失效。'},401);
    if(req.method==='GET'){
     const before=url.searchParams.get('before');if(before!==null&&!/^\d{1,12}$/.test(before))return json({error:'页码无效。'},400);
-    const box=(await store.read('inboxes/'+owner))?.value||{seq:0,items:[]};const rows=box.items.filter(x=>!before||x.id<Number(before)).sort((a,b)=>b.id-a.id);const items=rows.slice(0,20).map(({eventId,...item})=>item);
+    const box=(await store.read('inboxes/'+owner))?.value||{seq:0,items:[]};const rows=box.items.filter(x=>!before||x.id<Number(before)).sort((a,b)=>b.id-a.id);const items=rows.slice(0,20).map(({eventId,childKey,...item})=>item);
     return json({items,unread:box.items.filter(x=>!x.read).length,through:box.seq,nextCursor:rows.length>20?items.at(-1).id:null});
    }
    if(req.method!=='PATCH')return json({error:'方法不支持。'},405);

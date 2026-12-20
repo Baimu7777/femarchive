@@ -12,7 +12,7 @@ function setup() {
   const remote = gitService({ slugs: true }), objects = memoryObjects();
   const repository = modules[1].createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', fetch: remote.fetch });
   const receipts = modules[2].createReceipts(objects);
-  return { remote, objects, repository, receipts, receive: modules[0].createReceiver({ token, repository, receipts, catalog }) };
+  return { remote, objects, repository, receipts, receive: modules[0].createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog }) };
 }
 const batch = (s, items, key) => s.receive(request('publish-batch', { version: 1, confirmed: true, items }, key));
 const entry = title => ({ ...fixture(), title, html: `<p>${title} 的公开正文</p>`, comments: [] });

@@ -74,3 +74,32 @@ test('verification token replay cannot trigger another Cloudinary upload',async(
   assert.equal((await handler(request(),'1.2.3.4')).status,200);
   assert.equal((await handler(request(),'1.2.3.4')).status,403);assert.equal(uploads,1);
 });
+
+test('expired image checks and domain mismatches give distinct, non-sensitive diagnostics',async()=>{
+  for(const [reply,reason] of [
+    [{success:false,'error-codes':['timeout-or-duplicate']},/过期/],
+    [{hostname:'example.invalid'},/域名/],
+    [{action:'social'},/用途/],
+    [{success:false,'error-codes':['invalid-input-secret']},/配置/],
+  ]){
+    const f=fixture(reply);
+    const r=await f.handler(request(),'1.2.3.4');
+    const {error}=await r.json();
+    assert.equal(r.status,403);
+    assert.match(error,/图片/);
+    assert.match(error,reason);
+    assert.doesNotMatch(error,/example.invalid|private-|secret|valid-token/);
+    assert.equal(f.calls.length,1);
+  }
+});
+
+test('an unavailable image verification service never forwards an image',async()=>{
+  for (const unavailable of [async()=>{throw Error('private-test');},async()=>new Response('bad gateway',{status:502})]) {
+    let calls=0;
+    const handler=createImageUpload({config,origin,store:{read:async()=>null,write:async()=>true},fetch:async()=>{calls++;return unavailable();}});
+    const res=await handler(request(),'1.2.3.4');
+    assert.equal(res.status,503);
+    assert.match((await res.json()).error,/图片.*验证服务/);
+    assert.equal(calls,1);
+  }
+});

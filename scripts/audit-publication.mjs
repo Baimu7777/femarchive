@@ -1,13 +1,20 @@
 import { auditPublication } from './lib/publication-audit.mjs';
 
-// Developer-only, read-only CLI. No default target, .env loading, network,
+import { privateForumHosts } from '../publishing/lib/receiver.mjs';
+
+// Read-only CLI. No default target, .env loading, network,
 // callbacks or writes. A private denylist is never sent to the website API.
 const invalid = () => ({ checked: 0, findings: [{ rule: 'INVALID_INPUT', path: '.' }], complete: false });
 async function main(args) {
   const options = {}, keys = { '--directory': 'directory', '--git': 'git', '--forbidden-file': 'forbiddenFile' };
-  let large = false;
+  let large = false, deployment = false;
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
+    if (flag === '--deployment') {
+      if (deployment) return invalid();
+      deployment = true;
+      continue;
+    }
     if (flag === '--large-repository') {
       if (large) return invalid();
       large = true;
@@ -16,6 +23,14 @@ async function main(args) {
     const key = Object.hasOwn(keys, flag) ? keys[flag] : undefined, value = args[++index];
     if (!key || !value || value.startsWith('--') || options[key] !== undefined) return invalid();
     options[key] = value;
+  }
+  if (deployment) {
+    if (!options.directory || options.git || options.forbiddenFile) return invalid();
+    const origins = process.env.WEBSITE_PUBLISHING_FORUM_ORIGINS?.split(',').map(value => value.trim());
+    const publicOrigin = process.env.WEBSITE_PUBLIC_ORIGIN || ('https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || 'example.com'));
+    const hosts = privateForumHosts(origins, { publicOrigin });
+    if (!hosts?.length) return invalid();
+    options.forbiddenValues = hosts;
   }
   if (large) options.limits = {
     maxFileBytes: 64 * 1024 * 1024,
@@ -27,7 +42,9 @@ async function main(args) {
     maxFindings: 20000,
     gitTimeoutMs: 30000,
   };
-  return auditPublication(options);
+  const result = await auditPublication(options);
+  if (deployment && !result.checked) return invalid();
+  return result;
 }
 let result;
 try { result = await main(process.argv.slice(2)); }

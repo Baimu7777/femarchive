@@ -36,7 +36,7 @@ const path = '/posts/261020/';
 const server = 'https://waline.example/';
 const key = 'femarchive:comment-read:' + server + ':' + path;
 
-function createPage(storage, { detail = false } = {}) {
+function createPage(storage, { detail = false, path = '/posts/261020/' } = {}) {
   const document = new EventTarget();
   const window = new EventTarget();
   const intersections = new Map();
@@ -129,7 +129,7 @@ test('the badge survives a title click and clears after the rendered reply is in
   list.returnToPage();
   assert.ok(list.badge.textContent);
 
-  assert.equal(list.clickBadge(), 'https://archive.example/posts/261020/#comments');
+  assert.equal(list.clickBadge(), `https://archive.example/posts/261020/?reply=${recentReply}#comments`);
   assert.equal(storage.get(key + ':time'), undefined);
   const article = createPage(storage, { detail: true });
   article.updateCount(3);
@@ -151,4 +151,20 @@ test('the badge survives a title click and clears after the rendered reply is in
   assert.equal(storage.get(key + ':time'), String(recentReply));
   list.returnToPage();
   assert.equal(list.badge.hidden, true);
+});
+
+test('news and figure badges open the newest reply and clear once that reply is visible', async () => {
+  for(const path of ['/news/262001/', '/figures/263001/']){
+    const storage = new Map([['femarchive:comment-read:' + server + ':' + path, '1']]);
+    const list = createPage(storage,{path});
+    list.updateCount(2);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(list.badge.hidden,false);
+    assert.equal(list.clickBadge(), 'https://archive.example'+path+'?reply='+recentReply+'#comments');
+    const detail = createPage(storage,{path,detail:true});
+    detail.updateCount(2);
+    detail.showReply(recentReply);
+    list.returnToPage();
+    assert.equal(list.badge.hidden,true);
+  }
 });

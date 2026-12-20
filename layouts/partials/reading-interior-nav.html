@@ -1,14 +1,41 @@
+{{ $toc := "" }}
+{{ if .IsPage }}{{ $toc = partial "article-toc.html" . }}{{ end }}
+{{ $hasTOC := gt (len (findRE "<li" (printf "%s" $toc))) 0 }}
+<nav class="shell publication-home-nav publication-interior-nav" aria-label="阅读工具">
+  {{ partial "publication-preface.html" . }}
+  <a class="publication-home-link" href="{{ "/" | relLangURL }}" rel="home">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10 12 3l8.5 7v10.5h-6v-7h-5v7h-6Z"/></svg>
+    首页
+  </a>
+  {{ if $hasTOC }}
+    <details class="publication-index-menu interior-toc" data-interior-toc>
+      <summary>目录</summary>
+      <div class="interior-toc__panel">{{ $toc | replaceRE `id="TableOfContents"` `aria-label="文章目录"` | safeHTML }}</div>
+    </details>
+  {{ end }}
+  <div class="reading-top-tools publication-home-tools">
+    {{ partial "search-link.html" . }}
+    {{ partial "notification-button.html" . }}
+  </div>
+</nav>
 <header class="reading-interior-header">
   <div class="shell">
     <div class="interior-masthead">
       <a class="interior-wordmark" href="{{ "/" | relLangURL }}">女议文库<span lang="en">FEMINIST ARCHIVE</span></a>
-      <div class="reading-top-tools reading-interior-tools">
-        <a class="reading-home-link" href="{{ "/" | relLangURL }}" aria-label="女议，返回文库首页">女议</a>
-        {{ partial "search-link.html" . }}
-        {{ partial "notification-button.html" . }}
-      </div>
     </div>
-    {{ if ne .Params.doc_path "/rules" }}
+    {{ $groupLinks := slice
+      (dict "name" "联系入口" "url" ("submission-guidelines/" | relLangURL))
+      (dict "name" "入组必看" "url" ("rules/" | relLangURL))
+      (dict "name" "组内事务" "url" ("affairs/" | relLangURL))
+    }}
+    {{ $groupLocation := cond (eq .Section "group-affairs") ("affairs/" | relLangURL) .RelPermalink }}
+    {{ if where $groupLinks "url" $groupLocation }}
+    <nav class="interior-sections interior-sections--group" aria-label="小组与联系">
+      {{ range $groupLinks }}
+        <a href="{{ .url }}"{{ if eq .url $groupLocation }} aria-current="{{ if eq $.RelPermalink .url }}page{{ else }}location{{ end }}"{{ end }}>{{ .name }}</a>
+      {{ end }}
+    </nav>
+    {{ else }}
     <nav class="interior-sections" aria-label="文库栏目">
       {{ range slice (dict "name" "文章" "section" "posts") (dict "name" "词条" "section" "lexicon") (dict "name" "新闻" "section" "news") (dict "name" "人物" "section" "figures") }}
         <a href="{{ printf "%s/" .section | relLangURL }}"{{ if eq $.Section .section }} aria-current="{{ if $.IsPage }}location{{ else }}page{{ end }}"{{ end }}>{{ .name }}</a>

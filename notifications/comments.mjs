@@ -1,4 +1,22 @@
 import {validPath,reserveCount,addressKey,createWindowLimiter} from './service.mjs';
+import {commentSizeError, MAX_REQUEST_UNITS, TOO_LARGE} from '../static/js/comment-limits.js';
+
+// Classify known failures. A generic rejection is not evidence of a failed
+// challenge. Never send raw service messages or submitted data to readers.
+function commentRejection(result,status){
+ const reason=typeof result.errmsg==='string'?result.errmsg.trim():'';
+ const code=Number.isSafeInteger(result.errno)&&result.errno!==0?result.errno:null;
+ const reference=code?'（服务码 '+code+'）':status>=400?'（状态码 '+status+'）':'';
+ let message='评论服务拒绝了这条评论，请稍后重试。';
+ if(status===429||/too fast|too many requests|过于频繁|太频繁|评论过快/i.test(reason))message='评论提交过于频繁，请稍后重试。';
+ else if(status===413)message=TOO_LARGE;
+ else if(/turnstile|captcha|人机验证|验证码/i.test(reason))message='评论服务提示人机验证未通过，请重新验证后提交。';
+ else if(/验证不通过|验证未通过|验证失败|validation failed/i.test(reason))message='评论服务返回「验证未通过」，未说明具体原因。请稍后重试。';
+ else if(/duplicate comment|重复评论|重复提交/i.test(reason))message='评论服务提示内容重复，请先查看评论是否已经出现。';
+ else if(status>=500)message='评论服务暂时异常，发送结果未确认，请先查看评论是否出现。';
+ return {errno:code||1,errmsg:message+reference};
+}
+
 export function createCommentBridge({service,store,origin,waline,secret,reportEditToken,fetch:transport=fetch,now=Date.now}){
  const burst=createWindowLimiter(30,60000,now);
  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'private, no-store'}});
@@ -13,14 +31,18 @@ export function createCommentBridge({service,store,origin,waline,secret,reportEd
   if(!req.headers.get('content-type')?.startsWith('application/json'))return json({errno:1,errmsg:'请求格式无效。'},415);
   try{
    const target=new URL(waline);if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||target.pathname!=='/'||target.port)return json({errno:1,errmsg:'评论服务配置无效。'},503);
-   const raw=await req.text();if(raw.length>16000)return json({errno:1,errmsg:'评论内容过长。'},413);const body=JSON.parse(raw);
+   const raw=await req.text();
+   if(raw.length>MAX_REQUEST_UNITS)return json({errno:1,errmsg:TOO_LARGE},413);
+   const body=JSON.parse(raw);
+   const sizeError=commentSizeError(body?.comment,raw);
+   if(sizeError)return json({errno:1,errmsg:sizeError},413);
    const validReport=(id,path)=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(id)&&validPath(path)&&path.startsWith('/feedback/');
    if((edit||ownership)&&!reportEditToken)
     return ownership?json({errno:0,data:Array.isArray(body)?body.slice(0,24).map(()=>false):[]}):json({errno:1,errmsg:'申报编辑尚未启用。'},503);
    if(ownership){
     if(!Array.isArray(body)||body.length>24||!body.every(row=>row&&validReport(row.id,row.path)))
      return json({errno:1,errmsg:'申报编号无效。'},400);
-   }else if(!body||!validPath(body.url)||typeof body.comment!=='string'||body.comment.length>10000||
+   }else if(!body||!validPath(body.url)||typeof body.comment!=='string'||
      (edit&&(!validReport(body.id,body.url)||!body.comment.trim())))
     return json({errno:1,errmsg:'评论格式无效。'},400);
    // An identity costs nothing to obtain, so it cannot be the only thing that
@@ -47,8 +69,16 @@ export function createCommentBridge({service,store,origin,waline,secret,reportEd
    // Waline checks the site origin. Use the configured origin validated above.
    const headers={'content-type':'application/json',origin};const auth=req.headers.get('authorization');if(auth){if(!/^Bearer [a-zA-Z0-9._~-]{1,4096}$/.test(auth))return json({errno:1,errmsg:'登录信息无效。'},400);headers.authorization=auth;}
    const upstream=await transport(target.origin+'/api/comment?lang=zh-CN',{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(20000)});
-   const text=await upstream.text();if(text.length>100000)throw Error('response too large');const result=JSON.parse(text);
-   if(!upstream.ok||result.errno)return json(result,upstream.status);
+   let result;
+   try {
+    const text=await upstream.text();
+    if(text.length>100000)throw Error('response too large');
+    result=JSON.parse(text);
+    if(!result||typeof result!=='object')throw Error('invalid reply');
+   }catch{
+    return json({errno:1,errmsg:'评论服务返回异常，发送结果未确认，请先查看评论是否出现。'},upstream.ok?502:upstream.status);
+   }
+   if(!upstream.ok||result.errno||result.errmsg)return json(commentRejection(result,upstream.status),upstream.status);
    const id=String(result.data?.objectId??'');
    try{
     await service.bind(cookie,{id,path:body.url});

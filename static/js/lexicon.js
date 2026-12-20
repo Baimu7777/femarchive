@@ -70,7 +70,7 @@
     walineLoading = true;
     Promise.all([import('/js/comment-avatars.js'), import(walineHost.getAttribute('data-comment-ui') || '/js/comment-ui.js')]).then(function (helpers) {
       helpers[0].prepareAnonymousIdentity(window.localStorage, walineHost.getAttribute('data-server'), function () { return crypto.randomUUID(); });
-      return import('/vendor/waline.js?v=attachments-1').then(function (mod) {
+      return import('/vendor/waline.js?v=attachments-2').then(function (mod) {
       // The same emoji packs as the article pages, from the site configuration.
       var emoji;
       try { emoji = JSON.parse(walineHost.getAttribute('data-emoji') || 'null'); } catch (e) { emoji = null; }
@@ -144,6 +144,8 @@
     var report = dialog.querySelector("[data-feedback-editor]");
     if(report){report.dataset.page=entry.url;report.dispatchEvent(new Event("feedback-page-change"));}
     titleNode.textContent = entry.title;
+    var download = dialog.querySelector('[data-term-download]');
+    if (download) download.href = '/downloads/?page=' + encodeURIComponent(entry.url);
     markNode.innerHTML = markFor(entry);
     // The other names this entry is written about under belong beside its
     // name, the same as on the entry's own page.

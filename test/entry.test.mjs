@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { token } from './helpers.mjs';
 
-const configured = { WEBSITE_PUBLISHING_ENABLED: 'true', WEBSITE_PUBLISHING_TOKEN: token, WEBSITE_GITHUB_TOKEN: 'synthetic', WEBSITE_GITHUB_OWNER: 'site-owner', WEBSITE_GITHUB_REPO: 'site-repo', WEBSITE_GITHUB_BRANCH: 'main', WEBSITE_PUBLIC_ORIGIN: 'https://website.example', WEBSITE_R2_ENDPOINT: 'https://synthetic.r2.cloudflarestorage.com', WEBSITE_R2_BUCKET: 'website-private', WEBSITE_R2_ACCESS_KEY_ID: 'synthetic', WEBSITE_R2_SECRET_ACCESS_KEY: 'synthetic' };
+const configured = { WEBSITE_PUBLISHING_ENABLED: 'true', WEBSITE_PUBLISHING_FORUM_ORIGINS: 'https://deny.example', WEBSITE_PUBLISHING_TOKEN: token, WEBSITE_GITHUB_TOKEN: 'synthetic', WEBSITE_GITHUB_OWNER: 'site-owner', WEBSITE_GITHUB_REPO: 'site-repo', WEBSITE_GITHUB_BRANCH: 'main', WEBSITE_PUBLIC_ORIGIN: 'https://website.example', WEBSITE_R2_ENDPOINT: 'https://synthetic.r2.cloudflarestorage.com', WEBSITE_R2_BUCKET: 'website-private', WEBSITE_R2_ACCESS_KEY_ID: 'synthetic', WEBSITE_R2_SECRET_ACCESS_KEY: 'synthetic' };
 const unavailable = { error: 'UNAVAILABLE', message: 'Publishing unavailable.' };
 
 const directory = mkdtempSync(join(tmpdir(), 'publisher-entry-'));

@@ -192,3 +192,21 @@ check('local CLI requires explicit inputs and returns only sanitized JSON', asyn
   assert.equal(rejected.stderr, '');
   assert.equal(JSON.parse(rejected.stdout).complete, true);
 });
+
+check('build gate needs private configuration, catches encoded addresses and keeps its output private', async t => {
+  const f=await fixture(t), cli=fileURLToPath(new URL('../scripts/audit-publication.mjs',import.meta.url));
+  const run=origins=>spawnSync(process.execPath,[cli,'--directory',f.directory,'--deployment'],{
+    encoding:'utf8',env:{WEBSITE_PUBLISHING_FORUM_ORIGINS:origins,WEBSITE_PUBLIC_ORIGIN:'https://archive.example'}});
+  const host='https://deny.example';
+  await writeFile(join(f.directory,'index.html'),'<h1>文库</h1>');
+  for(const bad of ['',',',host+',','https://archive.example',host+'/path'])assert.notEqual(run(bad).status,0);
+  assert.equal(run(host).status,0);
+  await writeFile(join(f.directory,'index.html'),'Local preview at http://localhost:1317');
+  assert.equal(run(host+',http://localhost:54321').status,0);
+  await writeFile(join(f.directory,'index.html'),'http://localhost%3A54321');
+  assert.notEqual(run(host+',http://localhost:54321').status,0);
+  await writeFile(join(f.directory,'index.html'),'<a href="https://deny%2eexample/path">link</a>');
+  const result=run(host);
+  assert.notEqual(result.status,0);
+  assert.ok(!(result.stdout+result.stderr).includes('deny.example'));
+});

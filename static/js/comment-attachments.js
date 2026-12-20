@@ -29,14 +29,16 @@ export function createAttachments(textarea, sitekey) {
       card.className = 'comment-attachment'; status.setAttribute('role', 'status');
       status.textContent = '正在准备验证…'; card.append(status); mount().append(card);
       try {
-        const availability = await fetch('/api/comment-images', {cache:'no-store'});
+        const availability = await fetch('/api/comment-images', {cache:'no-store',signal:AbortSignal.timeout(15000)})
+          .catch(() => { throw Error('图片上传服务连接失败，请检查网络后重试。'); });
         if (!availability.ok) throw Error('图片上传暂未开放，请先发表文字评论。');
         const token = await verifyTurnstile(sitekey(), 'comment_image', card);
         if (started !== generation) return;
         status.textContent = '正在上传和处理图片…';
         const data = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result.split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
-        const response = await fetch('/api/comment-images', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token,data}), signal:AbortSignal.timeout(45000)});
-        const result = await response.json();
+        const response = await fetch('/api/comment-images', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token,data}), signal:AbortSignal.timeout(45000)})
+          .catch(() => { throw Error('图片上传连接中断或超时，请检查网络后重新选择图片。'); });
+        const result = await response.json().catch(() => { throw Error('图片上传服务返回异常，请稍后重试。'); });
         if (started !== generation) return;
         if (!response.ok) throw Error(result.error || '图片上传失败，请重试。');
         const url = new URL(result.url);
