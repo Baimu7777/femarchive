@@ -210,3 +210,25 @@ check('build gate needs private configuration, catches encoded addresses and kee
   assert.notEqual(result.status,0);
   assert.ok(!(result.stdout+result.stderr).includes('deny.example'));
 });
+
+check('the public library build rejects unknown sibling hosts even without private deployment settings', async t => {
+  const f=await fixture(t), cli=fileURLToPath(new URL('../scripts/audit-publication.mjs',import.meta.url));
+  const run=(origins,flags=['--library-hosts'])=>spawnSync(process.execPath,[cli,'--directory',f.directory,'--deployment',...flags],{
+    encoding:'utf8',env:origins===undefined?{}:{WEBSITE_PUBLISHING_FORUM_ORIGINS:origins}});
+  const page=join(f.directory,'index.html');
+  await writeFile(page,'https://herarchive.feminism-nv.top/ https://waline.feminism-nv.top/ https://hermarks.feminism-nv.top/ https://example.org');
+  assert.equal(run().status,0);
+  assert.notEqual(run(undefined,[]).status,0);
+  assert.notEqual(run('not-an-origin').status,0);
+  const other='unlisted.feminism-nv.top';
+  for (const text of [other,'nested.herarchive.feminism-nv.top','XHERARCHIVE.feminism-nv.top',other.replace('.','%2e'),
+      other.replace('nv','<em>n</em>v'),Buffer.from(other).toString('base64'),'unlisted。feminism-nv。top']) {
+    await writeFile(page,text);
+    const rejected=run();
+    assert.equal(rejected.status,1);
+    assert.ok(!rejected.stdout.includes(other));
+    assert.equal(JSON.parse(rejected.stdout).checked,1);
+  }
+  await writeFile(page,'https://private.example/path');
+  assert.equal(run('https://private.example').status,1);
+});

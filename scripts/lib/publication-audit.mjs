@@ -8,6 +8,7 @@ import { join, parse, resolve, sep } from "node:path";
 import { inflateSync } from "node:zlib";
 import sanitizeHtml from "../../publishing/vendor/sanitize-html.cjs";
 import { Marked } from "marked";
+import { containsUnlistedHost } from "../../publishing/lib/public-hosts.mjs";
 const defaults = {
     maxFiles: 20_000, maxObjects: 20_000, maxFileBytes: 8 * 1024 * 1024,
     maxTotalBytes: 128 * 1024 * 1024, maxDepth: 128, maxFindings: 1_000,
@@ -76,7 +77,7 @@ function comparisonViews(text) {
     return views;
 }
 /** Bounded decoding, including nested URL/entity/JSON encodings and base64 text. */
-function inspectText(text, needles, limits) {
+function inspectText(text, matches, limits) {
     const queue = [{ text, render: true }];
     const queued = new Set([`1:${text}`]);
     const seen = new Set();
@@ -105,7 +106,7 @@ function inspectText(text, needles, limits) {
         seen.add(key);
         decodedChars += view.length;
         const normalized = normalize(view);
-        if (needles.some((needle) => normalized.includes(needle)))
+        if (matches(normalized))
             return { match: true, exhausted: false };
         const decoded = decode(view);
         if (decoded !== view && !enqueue(decoded, render))
@@ -148,7 +149,7 @@ function inspectText(text, needles, limits) {
                 for (let shift = 0; shift < 4; shift++) {
                     const aligned = Buffer.from(input.slice(shift), "base64").toString("utf8");
                     const views = comparisonViews(aligned);
-                    if (views.some(text => needles.some(needle => text.includes(needle))))
+                    if (views.some(matches))
                         return { match: true, exhausted: false };
                 }
                 if (input.length % 4 === 1)
@@ -160,7 +161,7 @@ function inspectText(text, needles, limits) {
                 if (!utf8) {
                     const binaryText = bytes.toString("utf8");
                     const binaryViews = comparisonViews(binaryText);
-                    if (binaryViews.some(text => needles.some(needle => text.includes(needle))))
+                    if (binaryViews.some(matches))
                         return { match: true, exhausted: false };
                     continue;
                 }
@@ -173,24 +174,25 @@ function inspectText(text, needles, limits) {
 }
 class Audit {
     limits;
-    needles;
+    matches;
     result = { checked: 0, findings: [], complete: true };
     totalBytes = 0;
     entries = 0;
     stopped = false;
     keys = new Set();
-    constructor(limits, needles) {
+    constructor(limits, needles, libraryHosts) {
         this.limits = limits;
-        this.needles = needles;
+        this.matches = text => needles.some(needle => text.includes(needle))
+            || (libraryHosts && containsUnlistedHost(text));
     }
     safePath(path) {
         // Never expose a path containing a forbidden value, even in an encoded filename.
-        const check = inspectText(path, this.needles, this.limits);
+        const check = inspectText(path, this.matches, this.limits);
         if (check.match || check.exhausted || path.length > 512 || path.startsWith("/") ||
             /[\\\x00-\x1f\x7f]/.test(path) || /(?:^|\/)\.\.(?:\/|$)/.test(path))
             return "[redacted]";
         const safe = path.split("/").map((part) => part.replace(/[^a-zA-Z0-9._-]/g, "_")).join("/") || ".";
-        return inspectText(safe, this.needles, this.limits).match ? "[redacted]" : safe;
+        return inspectText(safe, this.matches, this.limits).match ? "[redacted]" : safe;
     }
     add(rule, path = ".", incomplete = false) {
         if (incomplete)
@@ -212,7 +214,7 @@ class Audit {
         this.result.findings.push(finding);
     }
     text(text, rule, path) {
-        const result = inspectText(text, this.needles, this.limits);
+        const result = inspectText(text, this.matches, this.limits);
         if (result.match)
             this.add(rule, path);
         if (result.exhausted)
@@ -577,10 +579,10 @@ export async function auditPublication(options) {
             values = JSON.parse((await readRegularFile(options.forbiddenFile, 1024 * 1024)).toString("utf8"));
         } catch { return invalid(); }
     } else if (options.forbiddenFile !== undefined) return invalid();
-    if (!Array.isArray(values) || !values.length || values.length > 1024 ||
+    if (!Array.isArray(values) || (!values.length && options.libraryHosts !== true) || values.length > 1024 ||
         values.some((value) => typeof value !== "string" || !value.trim() || value.length > 4096))
         return invalid();
-    const audit = new Audit(limits, [...new Set(values.map(normalize))]);
+    const audit = new Audit(limits, [...new Set(values.map(normalize))], options.libraryHosts === true);
     try {
         if (options.directory)
             await audit.directory(resolve(options.directory));

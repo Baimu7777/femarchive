@@ -7,9 +7,14 @@ import { privateForumHosts } from '../publishing/lib/receiver.mjs';
 const invalid = () => ({ checked: 0, findings: [{ rule: 'INVALID_INPUT', path: '.' }], complete: false });
 async function main(args) {
   const options = {}, keys = { '--directory': 'directory', '--git': 'git', '--forbidden-file': 'forbiddenFile' };
-  let large = false, deployment = false;
+  let large = false, deployment = false, libraryHosts = false;
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
+    if (flag === '--library-hosts') {
+      if (libraryHosts) return invalid();
+      libraryHosts = true;
+      continue;
+    }
     if (flag === '--deployment') {
       if (deployment) return invalid();
       deployment = true;
@@ -24,13 +29,21 @@ async function main(args) {
     if (!key || !value || value.startsWith('--') || options[key] !== undefined) return invalid();
     options[key] = value;
   }
+  if (libraryHosts && !deployment) return invalid();
   if (deployment) {
     if (!options.directory || options.git || options.forbiddenFile) return invalid();
     const origins = process.env.WEBSITE_PUBLISHING_FORUM_ORIGINS?.split(',').map(value => value.trim());
     const publicOrigin = process.env.WEBSITE_PUBLIC_ORIGIN || ('https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || 'example.com'));
-    const hosts = privateForumHosts(origins, { publicOrigin });
-    if (!hosts?.length) return invalid();
-    options.forbiddenValues = hosts;
+    // Use the public site policy only when no private setting was supplied.
+    // Reject malformed configuration. When present, apply both protections.
+    options.libraryHosts = libraryHosts;
+    if (origins === undefined && libraryHosts) {
+      options.forbiddenValues = [];
+    } else {
+      const hosts = privateForumHosts(origins, { publicOrigin });
+      if (!hosts?.length) return invalid();
+      options.forbiddenValues = hosts;
+    }
   }
   if (large) options.limits = {
     maxFileBytes: 64 * 1024 * 1024,
