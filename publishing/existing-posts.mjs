@@ -247,6 +247,41 @@ export const existingPosts = {
     "section": "posts",
     "slug": "261047"
   },
+  "89035ea0-b949-419b-b2c3-cda4903b74bf": {
+    "path": "content/posts/261048.md",
+    "revision": "359884a6f9c2690adcbe00e711e058a14a08a7e1",
+    "title": "Womad韩国全女论坛",
+    "section": "posts",
+    "slug": "261048"
+  },
+  "701f346b-c021-4771-8fb7-e4ffa86d4fe0": {
+    "path": "content/posts/261049.md",
+    "revision": "05eafba78bc0160ef9faad65dd44711918076de6",
+    "title": "葬阍等同是性缘的谎言",
+    "section": "posts",
+    "slug": "261049"
+  },
+  "2e248851-2b23-4ad2-9565-5b88334b3304": {
+    "path": "content/posts/261050.md",
+    "revision": "e5220efe5bd41559068e4ce698e4066d9f5db356",
+    "title": "关于“爱女”运用",
+    "section": "posts",
+    "slug": "261050"
+  },
+  "eed7f57b-8c7d-440a-8d7c-b32c6448c7b0": {
+    "path": "content/posts/261051.md",
+    "revision": "2c95dcc233fa505804520f0799a0a2c0f5790e19",
+    "title": "忤女词or辱女词",
+    "section": "posts",
+    "slug": "261051"
+  },
+  "5ab31f9f-7fdf-4f5a-b996-e4840c8beda4": {
+    "path": "content/posts/261052.md",
+    "revision": "65cd2fa28e370fd88d0a7758d17af72f5dcedf62",
+    "title": "西方女权运动衰落的原因",
+    "section": "posts",
+    "slug": "261052"
+  },
   "ce412359-8feb-47c5-a77e-28e3e8cfd042": {
     "path": "content/posts/26女性研究还是女性解放研究.md",
     "revision": "c60114e0f10946e0aecdc10706e055533152c93e",
