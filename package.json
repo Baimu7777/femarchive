@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1124.0",
+    "@vercel/edge": "1.3.5",
     "htmlparser2": "12.0.0",
     "js-yaml": "4.3.2",
     "marked": "18.0.11",
