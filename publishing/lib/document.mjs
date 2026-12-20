@@ -43,7 +43,7 @@ export function validateArticle(value, catalog) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(k => !fields.includes(k))) fail();
   if (value.version !== 1 || value.confirmed !== true || !text(value.title, 300, true) || /[\r\n]/.test(value.title) || !text(value.html, 512 * 1024) || !strings(value.categories, 6, 100) || !strings(value.tags, 50, 100)) fail();
   if (('author' in value && !text(value.author, 200, true)) || ('license' in value && !text(value.license, 300, true))) fail();
-  if (value.categories.some(c => !catalog.categories.includes(c))) fail();
+  if (value.categories.some(c => !catalog.categories.includes(c) && !catalog.legacyCategories?.includes(c))) fail();
   if ('newTags' in value && (!strings(value.newTags, 50, 100) || value.newTags.some(t => !value.tags.includes(t) || /[\r\n]/.test(t)))) fail();
   if ('relatedTerms' in value && (!strings(value.relatedTerms, 50, 100) || value.relatedTerms.some(term => !value.tags.includes(term)))) fail();
   if ('replaceTags' in value && typeof value.replaceTags !== 'boolean') fail();
@@ -323,9 +323,10 @@ function presentationFooter(comments, images, mode, kinds = null, orphans = null
 
 function plain(node) { return node.type === 'text' ? node.data : (node.children ?? []).map(plain).join(''); }
 
-export function assertNoPrivateValues(value, forbidden) {
+export function assertNoPrivateValues(value, forbidden, additionalCheck) {
   return assertNoPrivateText([value.title, value.html, ...value.comments, ...value.categories, ...value.tags, ...(value.newTags ?? []), ...(value.relatedTerms ?? []), ...(value.commentImages ?? []).flat(),
-    ...(value.originalDate ? [value.originalDate] : []), ...(value.sourceUrl ? [value.sourceUrl] : [])], forbidden);
+    ...[value.author, value.license, value.originalDate, value.sourceName, value.sourceUrl, value.publishDate].filter(Boolean),
+    ...(value.aliases ?? [])], forbidden, additionalCheck);
 }
 export function assertNoPrivateText(fields, forbidden, additionalCheck) {
   const needles = forbidden.map(v => v.toLowerCase()), candidates = new Set();

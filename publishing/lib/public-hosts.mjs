@@ -1,6 +1,6 @@
-// Only already-public names belong here. The sync receiver still requires
-// its independent private settings. Never ship its list to a browser.
+// Only already-public names belong here. Extra private origins stay server-side.
 const domain = 'feminism-nv.top';
+export const libraryOrigin = 'https://herarchive.' + domain;
 const publicHosts = new Set(['herarchive', 'waline', 'hermarks'].map(name => name + '.' + domain));
 
 export function containsUnlistedHost(value) {

@@ -7,7 +7,7 @@ import { createGitHubRepository, validateGitConfig } from '../publishing/lib/git
 import { createReceipts, createR2Objects } from '../publishing/lib/receipts.mjs';
 import { failure } from '../publishing/lib/errors.mjs';
 
-const required = ['WEBSITE_PUBLISHING_FORUM_ORIGINS', 'WEBSITE_PUBLISHING_TOKEN', 'WEBSITE_GITHUB_TOKEN', 'WEBSITE_GITHUB_OWNER', 'WEBSITE_GITHUB_REPO', 'WEBSITE_GITHUB_BRANCH', 'WEBSITE_PUBLIC_ORIGIN', 'WEBSITE_R2_ENDPOINT', 'WEBSITE_R2_BUCKET', 'WEBSITE_R2_ACCESS_KEY_ID', 'WEBSITE_R2_SECRET_ACCESS_KEY'];
+const required = ['WEBSITE_PUBLISHING_TOKEN', 'WEBSITE_GITHUB_TOKEN', 'WEBSITE_GITHUB_OWNER', 'WEBSITE_GITHUB_REPO', 'WEBSITE_GITHUB_BRANCH', 'WEBSITE_PUBLIC_ORIGIN', 'WEBSITE_R2_ENDPOINT', 'WEBSITE_R2_BUCKET', 'WEBSITE_R2_ACCESS_KEY_ID', 'WEBSITE_R2_SECRET_ACCESS_KEY'];
 export function createConfiguredReceiver(env, { fetch: transport = globalThis.fetch } = {}) {
   try {
     if (env.WEBSITE_PUBLISHING_ENABLED !== 'true' || required.some(k => typeof env[k] !== 'string' || !env[k].trim() || /[\r\n]/.test(env[k]))) return () => failure(503);
@@ -21,7 +21,9 @@ export function createConfiguredReceiver(env, { fetch: transport = globalThis.fe
     const endpoint = new URL(env.WEBSITE_R2_ENDPOINT);
     if (endpoint.origin !== env.WEBSITE_R2_ENDPOINT || endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password || !/^[a-z0-9-]+\.r2\.cloudflarestorage\.com$/.test(endpoint.hostname) || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(env.WEBSITE_R2_BUCKET)) return () => failure(503);
     const client = new S3Client({ endpoint: endpoint.origin, region: 'auto', maxAttempts: 1, followRegionRedirects: false, credentials: { accessKeyId: env.WEBSITE_R2_ACCESS_KEY_ID, secretAccessKey: env.WEBSITE_R2_SECRET_ACCESS_KEY }, requestHandler: { connectionTimeout: 5000, requestTimeout: 20000 } });
-    const forumOrigins = env.WEBSITE_PUBLISHING_FORUM_ORIGINS.split(',').map(origin => origin.trim());
+    const origins = env.WEBSITE_PUBLISHING_FORUM_ORIGINS;
+    if (origins !== undefined && (typeof origins !== 'string' || /[\r\n]/.test(origins))) return () => failure(503);
+    const forumOrigins = origins?.split(',').map(origin => origin.trim());
     return createReceiver({ importedArticles, importedPosts: existingPosts, token: env.WEBSITE_PUBLISHING_TOKEN, catalog, forumOrigins, repository: createGitHubRepository({ ...config, token: env.WEBSITE_GITHUB_TOKEN, fetch: transport }), receipts: createReceipts(createR2Objects({ client, bucket: env.WEBSITE_R2_BUCKET })) });
   } catch { return () => failure(503); }
 }

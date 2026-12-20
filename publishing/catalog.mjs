@@ -7,7 +7,10 @@ export const catalog = {
     "女思女论",
     "时姃短评",
     "妟谈女社",
-    "Herstory",
+    "Herstory"
+  ],
+  // Older reviewed copies remain valid but are not offered in the editor.
+  "legacyCategories": [
     "理论分野",
     "结构辨析",
     "语言回声",

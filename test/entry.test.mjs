@@ -55,7 +55,7 @@ test('entry point imports and answers without configuration when the image modul
 test('configured non-image operations keep working while image publishing fails closed', () => {
   const result = run(configured);
   assert.equal(result.catalog.status, 200);
-  assert.ok(result.catalog.body.categories.includes('思考讨论'), 'the baseline vocabulary is served with an empty Git tag registry');
+  assert.deepEqual(result.catalog.body.categories, ['娴聊杂谈', '女思女论', '时姃短评', '妟谈女社', 'Herstory']);
   assert.deepEqual(result.asset, { status: 503, body: unavailable });
   assert.deepEqual(result.handler, { status: 503, body: unavailable });
 });
@@ -68,7 +68,7 @@ test('entry point loads under the module flags the deployment runtime imposes', 
   const result = run(configured, ['--no-experimental-require-module']);
   assert.equal(result.fetchHandler, 'function');
   assert.equal(result.catalog.status, 200);
-  assert.ok(result.catalog.body.categories.includes('思考讨论'));
+  assert.equal(result.catalog.body.categories.includes('思考讨论'), false);
   assert.deepEqual(result.asset, { status: 503, body: unavailable });
   assert.deepEqual(result.handler, { status: 503, body: unavailable });
 });
