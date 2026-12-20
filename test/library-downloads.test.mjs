@@ -24,7 +24,10 @@ test('only public comment text, time and local floor references survive paginati
   const pages=[];
   const replies=await publicThread('https://example.test','/posts/1/',async (url,options)=>{
     assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
-    const page=Number(new URL(url).searchParams.get('page'));
+    const requestURL=new URL(url,'https://archive.example');
+    assert.equal(requestURL.pathname,'/api/community');
+    assert.equal(requestURL.searchParams.get('operation'),'comments');
+    const page=Number(requestURL.searchParams.get('page'));
     pages.push(page);
     return Response.json({errno:0,data:{totalPages:2,data:page===1?[
       {objectId:10,nick:'private-user',mail:'private-mail',status:'approved',comment:'真好',children:[

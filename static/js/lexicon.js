@@ -70,7 +70,7 @@
     walineLoading = true;
     Promise.all([import('/js/comment-avatars.js'), import(walineHost.getAttribute('data-comment-ui') || '/js/comment-ui.js')]).then(function (helpers) {
       helpers[0].prepareAnonymousIdentity(window.localStorage, walineHost.getAttribute('data-server'), function () { return crypto.randomUUID(); });
-      return import('/vendor/waline.js?v=attachments-2').then(function (mod) {
+      return import('/vendor/waline.js?v=community-3').then(function (mod) {
       // The same emoji packs as the article pages, from the site configuration.
       var emoji;
       try { emoji = JSON.parse(walineHost.getAttribute('data-emoji') || 'null'); } catch (e) { emoji = null; }

@@ -14,7 +14,7 @@ export function createWindowLimiter(limit,windowMs,now=Date.now){const hits=new 
 // storage round trip: issuing an identity, sending a comment.
 export async function reserveCount(store,key,limit){for(let i=0;i<5;i++){const record=await store.read(key),count=record?.value.count||0;if(count>=limit)return false;if(await store.write(key,{count:count+1},record?.etag??null))return true;}return false;}
 export const addressKey=(secret,ip)=>createHmac('sha256',secret).update('address|'+ip).digest('hex');
-export function createNotificationService({store,secret,eventSecret,origin,now=Date.now}){
+export function createNotificationService({store,secret,eventSecret,origin,protectMessage=value=>value,now=Date.now}){
  const readLimit=createWindowLimiter(60,60000,now);
  const configured=store&&secret?.length>=32&&eventSecret?.length>=32&&secret!==eventSecret&&/^https:\/\/[^/?#]+$/.test(origin||'');
  const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff',...headers}});
@@ -61,7 +61,7 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
    const report=payload.path.startsWith('/feedback/');
    const page=payload.path.slice('/feedback'.length);
    const href=report?'/#report-'+encodeURIComponent(JSON.stringify([page==='/'?'':page,String(payload.commentId)])):payload.path+'#comments';
-   box.items.push({id:++box.seq,eventId,...(!child?{childKey}:{}),kind:report?'report-reply':'comment-reply',title:report?'你的申报有新回应':'你的评论有新回复',message:plain(payload.text,600),href,time:now(),read:false});return box;});
+   box.items.push({id:++box.seq,eventId,...(!child?{childKey}:{}),kind:report?'report-reply':'comment-reply',title:report?'你的申报有新回应':'你的评论有新回复',message:protectMessage(plain(payload.text,600)),href,time:now(),read:false});return box;});
   // A concurrent bind can finish between the first lookup and the inbox write.
   if(!child&&(await store.read('bindings/'+childKey))?.value.owner===owner)await removeSelfReply(owner,childKey);
   await store.write(delivery,{time:now()},null);return json({ok:true});
@@ -90,7 +90,7 @@ export function createNotificationService({store,secret,eventSecret,origin,now=D
    const owner=identity(req.headers.get('cookie'));if(!owner)return json({error:'通知身份已失效。'},401);
    if(req.method==='GET'){
     const before=url.searchParams.get('before');if(before!==null&&!/^\d{1,12}$/.test(before))return json({error:'页码无效。'},400);
-    const box=(await store.read('inboxes/'+owner))?.value||{seq:0,items:[]};const rows=box.items.filter(x=>!before||x.id<Number(before)).sort((a,b)=>b.id-a.id);const items=rows.slice(0,20).map(({eventId,childKey,...item})=>item);
+    const box=(await store.read('inboxes/'+owner))?.value||{seq:0,items:[]};const rows=box.items.filter(x=>!before||x.id<Number(before)).sort((a,b)=>b.id-a.id);const items=rows.slice(0,20).map(({eventId,childKey,...item})=>({...item,message:protectMessage(item.message||'')}));
     return json({items,unread:box.items.filter(x=>!x.read).length,through:box.seq,nextCursor:rows.length>20?items.at(-1).id:null});
    }
    if(req.method!=='PATCH')return json({error:'方法不支持。'},405);

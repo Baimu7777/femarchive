@@ -1,4 +1,4 @@
-import {kinds,filterItems,changeSelection,createArchive} from './download-archive.js';
+import {kinds,filterItems,changeSelection,createArchive} from './download-archive.js?v=2';
 
 const root=document.querySelector('[data-downloads]');
 const find=attr=>root.querySelector('[data-'+attr+']');

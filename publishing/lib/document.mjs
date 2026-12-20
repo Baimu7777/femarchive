@@ -327,11 +327,12 @@ export function assertNoPrivateValues(value, forbidden) {
   return assertNoPrivateText([value.title, value.html, ...value.comments, ...value.categories, ...value.tags, ...(value.newTags ?? []), ...(value.relatedTerms ?? []), ...(value.commentImages ?? []).flat(),
     ...(value.originalDate ? [value.originalDate] : []), ...(value.sourceUrl ? [value.sourceUrl] : [])], forbidden);
 }
-export function assertNoPrivateText(fields, forbidden) {
+export function assertNoPrivateText(fields, forbidden, additionalCheck) {
   const needles = forbidden.map(v => v.toLowerCase()), candidates = new Set();
   function inspect(view) {
-    const normalized = view.normalize('NFKC').toLowerCase();
-    if (needles.some(id => normalized.includes(id))) fail();
+    const normalized = view.normalize('NFKC').toLowerCase()
+      .replace(/[。｡]/gu,'.').replace(/[\u200b-\u200f\u2060\ufeff]/gu,'');
+    if (needles.some(id => normalized.includes(id)) || additionalCheck?.(normalized)) fail();
     for (const match of normalized.matchAll(/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}/g)) candidates.add(match[0]);
     if (candidates.size > 256) fail();
   }

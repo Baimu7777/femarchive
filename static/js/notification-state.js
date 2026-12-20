@@ -7,12 +7,22 @@ export function wantSession(storage){try{storage.setItem(SESSION_FLAG,'1');}catc
 export function safeNoticeURL(value){if(typeof value!=='string'||value.startsWith('//')||value.includes('..')||value.length>500)return null;if(/^\/group-affairs\/[a-zA-Z0-9-]+\/(?:#comments)?$/u.test(value))return value;return /^\/(?:posts\/|news\/|figures\/|lexicon\/|#feedback|#report-)/.test(value)?value:null;}
 const KINDS=['posts','news','lexicon','figures'];
 export function updatePublicState(previous,items,now=Date.now()){
- const valid=items.filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&KINDS.includes(x.kind)&&safeNoticeURL(x.url));
+ // Reconcile only against a complete, valid catalog. Never purge on an error page.
+ if(!Array.isArray(items)||!items.length||items.some(x=>!x||typeof x.id!=='string'||!x.id||
+   typeof x.title!=='string'||!x.title.trim()||!KINDS.includes(x.kind)||!safeNoticeURL(x.url)||
+   !x.url.startsWith('/'+x.kind+'/')))return previous;
+ const valid=items, current=new Map(items.map(item=>[item.id,item]));
+ if(current.size!==items.length)return previous;
  if(!previous||!Array.isArray(previous.known)||!Array.isArray(previous.items))return {known:valid.map(x=>x.id),kinds:KINDS,items:[],checked:now};
  // A kind this browser has never tracked starts from a baseline as well:
  // everything already published in it is known, not a pile of new notices.
  const tracked=Array.isArray(previous.kinds)?previous.kinds:['posts','news','lexicon'];
- const known=new Set(previous.known);const notices=previous.items.filter(x=>x&&typeof x.id==='string'&&typeof x.title==='string'&&safeNoticeURL(x.href));
+ const known=new Set(previous.known);
+ const notices=previous.items.flatMap(entry=>{
+  const live=current.get(entry?.id);
+  return live && known.has(live.id) && safeNoticeURL(entry.href)
+   ? [{...entry,title:live.title,kind:live.kind,href:live.url}] : [];
+ });
  for(const item of valid)if(!known.has(item.id)){if(!tracked.includes(item.kind)){known.add(item.id);continue;}notices.unshift({id:item.id,kind:item.kind,title:item.title,message:({posts:'新文章',news:'新新闻',lexicon:'新词条',figures:'新人物'})[item.kind],href:item.url,time:Date.parse(item.publishedAt)||now,read:false});known.add(item.id);}
- return {known:[...known],kinds:KINDS,items:notices.sort((a,b)=>b.time-a.time).slice(0,500),checked:now};
+ return {known:[...current.keys()],kinds:KINDS,items:notices.sort((a,b)=>b.time-a.time).slice(0,500),checked:now};
 }

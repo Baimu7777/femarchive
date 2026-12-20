@@ -1,3 +1,4 @@
+import {commentReadURL} from './comment-read.js';
 import {Zip} from './download-zip.js';
 import {attachmentCloud, IMAGE_CDN} from './comment-image-path.js';
 
@@ -44,7 +45,7 @@ export function assetSource(raw,origin) {
 async function commentRequest(server,query,transport,signal) {
   const url=new URL(server.replace(/\/$/,'')+'/api/comment');
   url.search=new URLSearchParams({...query,lang:'zh-CN'});
-  const res=await transport(url.href,{credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal});
+  const res=await transport(commentReadURL(url.href),{credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal});
   if(!res.ok) throw Error('评论服务未响应');
   const body=await res.json();
   if(body.errno || !body.data) throw Error('评论读取失败');
@@ -75,15 +76,17 @@ export async function publicThread(server,path,transport=fetch,signal) {
   }
   return rows.map(row=>({...row,parent:floors.get(row.parent)||0}));
 }
-async function activeThreads(paths,server,request,signal){
+export async function activeThreads(paths,server,request,signal){
   const active=new Set();
   for(let i=0;i<paths.length;i+=20){
     const batch=paths.slice(i,i+20);
     if(batch.length===1){active.add(batch[0]);continue;}
     try {
       const counts=await commentRequest(server,{type:'count',url:batch.join(',')},request,signal);
-      if(!Array.isArray(counts)||counts.length!==batch.length||counts.some(n=>!Number.isFinite(Number(n))))throw Error();
-      batch.forEach((path,index)=>{if(Number(counts[index])>0) active.add(path);});
+      if(!Array.isArray(counts)||counts.length!==batch.length)throw Error();
+      // Only an explicit numeric zero proves this thread is empty.
+      // Missing, malformed and positive counts all require a real read.
+      batch.forEach((path,index)=>{if(counts[index]!==0) active.add(path);});
     } catch {
       if(signal.aborted)throw signal.reason;
       // A missing count is not evidence that a thread is empty.

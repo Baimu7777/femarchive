@@ -2,10 +2,11 @@ import {sessionWanted} from './notification-state.js';
 import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
-import {submitComment} from './notification-transport.js';
+import {submitComment} from './notification-transport.js?v=3';
+import {readComments} from './comment-read.js';
 import {prepareAnonymousIdentity} from './comment-avatars.js';
 export const REPORT_CACHE_TTL = 5 * 60 * 1000;
-const cacheKey = server => `archive-reports:v1:${server}`;
+const cacheKey = server => `archive-reports:v2:${server}`;
 export function readReportCache(storage, key, catalog, now = Date.now()) {
   try {
     const raw = storage.getItem(key);
@@ -19,7 +20,7 @@ export function readReportCache(storage, key, catalog, now = Date.now()) {
 }
 export const reportPath = page => '/feedback/' + (page || '').replace(/^\/+/, '');
 async function request(server, query, options = {}) {
-  const transport=options.method==='POST'?submitComment:fetch;
+  const transport=options.method==='POST'?submitComment:readComments;
   const response = await transport(server.replace(/\/$/, '') + '/api/comment' + query, {...options, signal: AbortSignal.timeout(20000)});
   const data = await response.json();
   if (!response.ok || data.errno) throw new Error(data.errmsg || `请求失败（${response.status}）`);
@@ -328,12 +329,16 @@ async function mountHome(root){
     observer?.disconnect();
     if(!revealReport()&&!loading)load(true);
   }
+  // Keep partial results usable, but never cache them as a complete refresh.
+  let incomplete=false;
   async function load(reset=false,onlyPath=null){
     if(loading){if(reset)pendingRefresh=true;return;}
     loading=true;more.disabled=true;
     if(!records.length)status.textContent='正在读取申报…';
     else if(status.textContent.endsWith('暂时无法读取。'))status.textContent='';
-    let failed=false;
+    if(reset)incomplete=false;
+    const failedPaths=new Set();
+    let fatal=false;
     try{
       const previousSources=new Map(sources.map(source=>[source.path,source]));
       const nextSources=reset?[]:sources.map(source=>({...source}));
@@ -352,8 +357,8 @@ async function mountHome(root){
               if(Number(counts[i])>0)nextSources.push({...source,page:1,total:1});
             });
           }catch{
-            failed=true;
             for(const source of batch){
+              failedPaths.add(source.path);
               keepPrevious(source.path);
               const previous=previousSources.get(source.path);
               if(previous)nextSources.push({...previous});
@@ -375,7 +380,7 @@ async function mountHome(root){
             source.page++;
             nextRecords.push(...entries);
           }catch{
-            failed=true;
+            failedPaths.add(source.path);
             if(reset&&source.page===1&&!nextRecords.some(record=>record.path===source.path)){
               keepPrevious(source.path);
             }
@@ -383,21 +388,23 @@ async function mountHome(root){
         }));
       }
       sources=nextSources;records=nextRecords;draw();
-      if(failed)status.textContent=records.length?'部分申报暂时无法读取。':'申报暂时无法读取，请稍后再来。';
+      incomplete ||= failedPaths.size>0;
+      if(incomplete)status.textContent=records.length?'部分申报暂时无法读取。':'申报暂时无法读取，请稍后再来。';
       else saveCache();
     }catch{
-      failed=true;
+      fatal=incomplete=true;
       status.textContent='申报暂时无法读取，请稍后再来。';
     }finally{loading=false;more.disabled=false;}
     if(pendingRefresh){pendingRefresh=false;load(true);return;}
     if(linkedReport && !revealReport()){
       const source=sources.find(row=>row.path===linkedReport.path);
-      if(!failed && source && source.page<=source.total){
+      const targetFailed=fatal||failedPaths.has(linkedReport.path);
+      if(!targetFailed && source && source.page<=source.total){
         // Continue just this thread's source, never every other archive page.
         load(false,source.path);
       }else{
         linkedReport=null;
-        if(!failed)status.textContent='暂时找不到这条申报回应。';
+        if(!targetFailed)status.textContent='暂时找不到这条申报回应。';
         status.scrollIntoView({block:'center'});
       }
     }

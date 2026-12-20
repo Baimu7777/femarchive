@@ -1,4 +1,4 @@
-import {configuredNotifications, webRequest, send, trustedAddress, RequestSizeError} from '../notifications/config.mjs';
+import {configuredCommentReader, configuredNotifications, webRequest, send, trustedAddress, RequestSizeError} from '../notifications/config.mjs';
 import {createCommentBridge} from '../notifications/comments.mjs';
 import {TOO_LARGE} from '../static/js/comment-limits.js';
 
@@ -8,7 +8,9 @@ const error = (status, errmsg) => Response.json({errno:1, errmsg}, {
 
 export default async function handler(req, res) {
   try {
-    const config = configuredNotifications();
+    const publicRead = req.method==='GET' &&
+      new URL(req.url,'https://archive.example').searchParams.get('operation')==='comments';
+    const config = publicRead ? configuredCommentReader() : configuredNotifications();
     if (!config) return send(res, error(503, '通知评论接入尚未启用。'));
     const request = await webRequest(req);
     return send(res, await createCommentBridge(config)(request, trustedAddress(req)));
