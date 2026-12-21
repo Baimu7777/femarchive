@@ -2,7 +2,6 @@
 <section class="comment-panel" id="comments">
   <div class="comment-panel__heading">
     <h2>评论区</h2>
-    <button type="button" class="comment-panel__login" id="comment-header-login" hidden>登录</button>
   </div>
 
   <span class="waline-comment-count" data-path="{{ .Params.comment_path | default .RelPermalink }}" data-comment-read-count hidden></span>
@@ -14,7 +13,7 @@
 </section>
 
 <script type="module">
-  import { prepareAnonymousIdentity } from '{{ "/js/comment-avatars.js" | relURL }}';
+  import { prepareAnonymousIdentity } from '{{ "/js/comment-avatars.js" | relURL }}?v=guest-1';
   import { mountCommentControls } from '{{ "/js/comment-ui.js" | relURL }}?v={{ readFile "static/js/comment-ui.js" | md5 }}';
   const walineRoot = document.getElementById('waline');
   const walineStatus = document.getElementById('waline-status');
@@ -29,7 +28,7 @@
 
   if (walineRoot) {
     try {
-      prepareAnonymousIdentity(window.localStorage, '{{ site.Params.comments.serverURL }}', () => crypto.randomUUID());
+      prepareAnonymousIdentity(window.localStorage);
       const { init } = await import('/vendor/waline.js?v={{ readFile "static/vendor/waline.js" | md5 }}');
 
       const isLocal =
@@ -48,16 +47,18 @@
         // page; counting here as well asked the comment service twice.
         comment: false,
         search: false,
+        login: 'disable',
+        noRss: true,
         meta: ['nick'],
         requiredMeta: [],
         turnstileKey: '{{ site.Params.comments.turnstileKey }}',
 
         emoji: {{ site.Params.comments.emoji | default slice | jsonify | safeJS }},
         locale: {
-          placeholder: '欢迎补充资料、勘误或继续讨论。评论功能无需登录，昵称栏留空默认显示“匿名”。'
+          placeholder: '欢迎补充资料、勘误或继续讨论。昵称留空时，系统会在本评论区分配匿名编号。'
         }
       });
-      mountCommentControls(walineRoot, document.getElementById('comment-header-login'));
+      mountCommentControls(walineRoot);
     } catch (error) {
       console.error('Waline failed to initialize:', error);
       showWalineStatus('评论区暂时无法加载，请稍后刷新页面再试。');

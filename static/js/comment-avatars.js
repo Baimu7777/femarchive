@@ -1,18 +1,13 @@
-// Browser-local pseudonyms: no email, IP lookup or external avatar service.
-export function prepareAnonymousIdentity(storage, server, uuid) {
+// Only a hand-written nickname belongs in the input. The server assigns
+// the automatic name for this discussion when the browser submits a comment.
+export function prepareAnonymousIdentity(storage) {
   try {
-    const key = `archive-anonymous:${server}`;
-    let id = storage.getItem(key);
-    if (!/^[a-f0-9]{12}$/.test(id || '')) {
-      id = uuid().replace(/-/g, '').slice(0, 12);
-      storage.setItem(key, id);
-    }
-    const meta = JSON.parse(storage.getItem('WALINE_USER_META') || '{}');
-    if (!meta.nick?.trim() && !meta.mail?.trim()) {
-      storage.setItem('WALINE_USER_META', JSON.stringify({ ...meta, nick: `匿名·${id}`, mail: '', link: meta.link || '' }));
-    }
-    return id;
-  } catch { return null; }
+    const key = 'WALINE_USER_META';
+    const meta = JSON.parse(storage.getItem(key) || '{}');
+    const nick = typeof meta?.nick === 'string' ? meta.nick.trim() : '';
+    const generated = /^(?:(?:匿名|anonymous)(?:·[a-f0-9]{12})?|匿名用户\s*\d*)$/i.test(nick);
+    storage.setItem(key, JSON.stringify({nick:generated || meta?.mail || meta?.link ? '' : nick,mail:'',link:''}));
+  } catch {}
 }
 
 export function avatarFor(key) {
@@ -35,16 +30,12 @@ export function updateAnonymousAvatars(root) {
   for (const item of root.querySelectorAll('.wl-card-item')) {
     const nick = item.querySelector(':scope > .wl-card > .wl-head .wl-nick');
     const name = nick?.textContent.trim() || '';
-    if (!/^(匿名|Anonymous)(?:·[a-f0-9]{12})?$/i.test(name)) continue;
+    if (!/^(?:匿名用户\d*|(?:匿名|Anonymous)(?:·[a-f0-9]{12})?)$/i.test(name)) continue;
     const user = item.querySelector(':scope > .wl-user');
     if (!user) continue;
     let image = user.querySelector('img');
     if (!image) { image = document.createElement('img'); image.className = 'wl-user-avatar'; image.alt = ''; user.prepend(image); }
-    if (!image.dataset.originalAvatar) image.dataset.originalAvatar = image.getAttribute('src') || 'none';
-    const meta = item.querySelector(':scope > .wl-card > .wl-meta')?.textContent.trim() || '';
-    // Old records lack a browser-local pseudonym. Use their existing metadata;
-    // when none exists, distinguish comments without claiming shared authorship.
-    const key = name.includes('·') ? name : `${name}|${image.dataset.originalAvatar}|${meta || item.id}`;
+    const key = /^匿名用户[0-9]+$/.test(name) ? name : item.id || name;
     const src = avatarFor(key);
     if (image.getAttribute('src') !== src) image.setAttribute('src', src);
   }

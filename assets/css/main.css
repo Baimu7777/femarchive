@@ -909,6 +909,8 @@ body.home-hero-dismissed .home-hero {
 }
 
 .allsis-shell {
+  container: allsis / inline-size;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -924,13 +926,15 @@ body.home-hero-dismissed .home-hero {
 
 .allsis-header-card__main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 30px;
+  gap: 18px;
 }
 
 .allsis-header-card__title {
   margin-bottom: 0;
+  word-break: keep-all;
+  text-wrap: balance;
 }
 
 .allsis-header-card__desc {
@@ -939,16 +943,31 @@ body.home-hero-dismissed .home-hero {
 
 .allsis-header-card__meta {
   display: grid;
+  min-width: 0;
   gap: 12px;
-  min-width: 280px;
-  padding-left: 28px;
-  border-left: 1px solid rgba(64, 138, 113, 0.16);
+  padding-top: 14px;
+  border-top: 1px solid rgba(64, 138, 113, 0.14);
+}
+
+@container allsis (min-width: 44rem) {
+  .allsis-header-card__main {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 30px;
+  }
+
+  .allsis-header-card__meta {
+    min-width: 280px;
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-left: 1px solid rgba(64, 138, 113, 0.16);
+  }
 }
 
 .allsis-header-card__meta-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 0.25em 0.65em;
   margin: 0;
   color: rgba(40, 90, 72, 0.76);
   font-size: 0.96rem;
@@ -956,6 +975,7 @@ body.home-hero-dismissed .home-hero {
 }
 
 .allsis-header-card__meta-line strong {
+  overflow-wrap: anywhere;
   color: var(--accent-deep);
   font-size: 1.52rem;
   line-height: 1.06;
@@ -1013,31 +1033,47 @@ body.home-hero-dismissed .home-hero {
 }
 
 .allsis-row__actions {
+  grid-column: -2 / -1;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 10px;
 }
 
 .allsis-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
-  gap: 0;
+  /* 翻页时首条存档要留在固定页眉下方。 */
+  scroll-margin-block-start: max(72px, 4.5rem);
 }
 
 .allsis-row {
   display: grid;
-  grid-template-columns: 172px minmax(0, 1fr) auto;
-  gap: 24px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem 1.25rem;
+  align-items: start;
   padding: 20px 4px;
   border-top: 1px solid rgba(64, 138, 113, 0.14);
   background: transparent;
   box-shadow: none;
 }
 
+/* 按可用宽度分列，标题和按钮在窄栏各占一行。 */
+@container allsis (min-width: 34rem) {
+  .allsis-row:not(.allsis-row--empty) {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+}
+
+@container allsis (min-width: 48rem) {
+  .allsis-row:not(.allsis-row--empty) {
+    grid-template-columns: 7.5rem minmax(0, 1fr) max-content;
+    align-items: center;
+  }
+}
+
 .allsis-row--empty {
-  grid-template-columns: 1fr;
   padding-left: 0;
   padding-right: 0;
   border-top: 0;
@@ -1056,7 +1092,7 @@ body.home-hero-dismissed .home-hero {
 .allsis-row__update-date {
   color: var(--accent-deep);
   font-size: 1.1rem;
-  line-height: 1.02;
+  line-height: 1.25;
   font-weight: 800;
 }
 
@@ -1067,8 +1103,11 @@ body.home-hero-dismissed .home-hero {
 .allsis-row__title {
   margin: 0;
   font-size: clamp(1rem, 1.06vw, 1.14rem);
-  line-height: 1.38;
+  line-height: 1.5;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-spacing-trim: space-all;
 }
 
 .allsis-row__title a {
@@ -1083,7 +1122,8 @@ body.home-hero-dismissed .home-hero {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 0.25rem 0.9rem;
+  overflow-wrap: anywhere;
   margin-top: 8px;
   color: rgba(40, 90, 72, 0.74);
   font-size: 0.88rem;
@@ -1091,7 +1131,7 @@ body.home-hero-dismissed .home-hero {
 }
 
 .allsis-row__link {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 18px;
   font-size: 0.92rem;
 }
@@ -2815,19 +2855,6 @@ body.home-hero-dismissed .home-hero {
     padding: 24px 20px;
   }
 
-  .allsis-header-card__main {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-
-  .allsis-header-card__meta {
-    min-width: 0;
-    padding-left: 0;
-    padding-top: 14px;
-    border-left: 0;
-    border-top: 1px solid rgba(64, 138, 113, 0.14);
-  }
-
   .allsis-toolbar {
     gap: 12px;
   }
@@ -2836,13 +2863,7 @@ body.home-hero-dismissed .home-hero {
     max-width: 100%;
   }
 
-  .allsis-row__actions {
-    justify-content: flex-start;
-  }
-
   .allsis-row {
-    grid-template-columns: 1fr;
-    gap: 14px;
     padding: 16px 0;
   }
 
@@ -5333,8 +5354,7 @@ html.skip-home-intro .home-content { margin-top: 0; }
 
 .comment-panel__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .comment-panel__heading h2 { margin: 0; }
-.comment-panel__login { border: 1px solid var(--line-mid); border-radius: 9px; background: transparent; color: var(--accent-deep); font: inherit; font-size: .85rem; padding: 6px 14px; cursor: pointer; }
-.comment-panel__login[hidden], :is(#waline, [data-lexicon-waline]) [data-comment-hidden] { display: none !important; }
+:is(#waline, [data-lexicon-waline]) [data-comment-hidden] { display: none !important; }
 
 /* Browser and operating-system badges are not part of the comment content. */
 :is(#waline, [data-lexicon-waline]) .wl-card .wl-meta { display: none; }
@@ -5386,7 +5406,6 @@ html.skip-home-intro .home-content { margin-top: 0; }
 .lexicon-dialog__body, .lexicon-dialog__bar { background: #f8fcfa; }
 .lexicon-comments { padding-top: 16px; border-top: 1px solid var(--line-mid); }
 .lexicon-comments > summary { cursor: pointer; color: var(--accent-deep); font-size: .9rem; font-weight: 650; }
-.lexicon-comments__heading { display: flex; justify-content: flex-end; margin: 8px 0; }
 [data-lexicon-waline] { display: flex; flex-direction: column; }
 [data-lexicon-waline] > .wl-panel { order: 3; }
 [data-lexicon-waline] > .wl-header { order: 0; }

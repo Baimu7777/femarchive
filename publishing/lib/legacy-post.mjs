@@ -1,3 +1,4 @@
+import { reviewedLayout } from './reviewed-layouts.mjs';
 import { marked } from 'marked';
 import { parseDocument, Parser } from 'htmlparser2';
 import { fail, datedSection } from './errors.mjs';
@@ -85,12 +86,13 @@ function groupHeading(line, labelledby) {
   return title;
 }
 
-export function legacyPostFields(document, section = 'posts') {
+export function legacyPostFields(document, section = 'posts', post, revision, origin) {
   if (!document || !validText(document.body, 512 * 1024)) fail(409, 'LEGACY_MARKUP');
   const source = document.body.replace(/\r\n/g, '\n');
   const legacySection = /<section\b[^>]*\blanguage-discussion-group\b[^>]*>/g;
   const hasSection = [...source.matchAll(legacySection)].some(match => !/\bdata-publication-layout\s*=/.test(match[0]));
-  if (!/\{\{[<%]/.test(source) && !hasSection) return null;
+  const reviewed = section === 'posts' ? reviewedLayout(document, post, revision, origin) : null;
+  if (reviewed === null && !/\{\{[<%]/.test(source) && !hasSection) return null;
   const lines = source.split('\n');
   let index = 0;
   function region(closing = null) {
@@ -133,7 +135,7 @@ export function legacyPostFields(document, section = 'posts') {
     if (closing !== null) fail(409, 'LEGACY_MARKUP');
     flush(); return parts.join('');
   }
-  const html = region();
+  const html = reviewed ?? region();
   if (!validText(html, 512 * 1024)) fail(409, 'LEGACY_MARKUP');
   const metadata = document.metadata;
   const taxonomy = (values, max) => {

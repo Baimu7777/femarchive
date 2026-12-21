@@ -1,0 +1,16 @@
+{{- /* Lexicon entries use build.list: local, so read the section itself. */ -}}
+{{- $key := lower (trim . " \r\n\t") -}}
+{{- $url := "" -}}
+{{- with site.GetPage "/lexicon" -}}
+  {{- range .RegularPages -}}
+    {{- $entry := . -}}
+    {{- range (slice .Title | append (.Params.aliases | default (slice))) -}}
+      {{- if eq (lower (trim (printf "%v" .) " \r\n\t")) $key -}}
+        {{- $url = $entry.RelPermalink -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $url }}{{ break }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $url -}}

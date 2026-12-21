@@ -6,6 +6,11 @@ import {createNotificationService} from './service.mjs';
 // Public reads need the site's comment origin and the same privacy checks,
 // even if the personal inbox or its storage has been disabled.
 export function configuredCommentReader(env=process.env) {
+ // Only a discussion with old anonymous messages needs the number directory.
+ // A missing or unavailable inbox must not prevent filtered public reads.
+ return {...readerSettings(env),numberService:()=>configuredNotifications(env)?.service};
+}
+function readerSettings(env) {
  const origin=env.NOTIFICATIONS_ORIGIN ?? 'https://herarchive.feminism-nv.top';
  const site=new URL(origin);
  if(site.protocol!=='https:'||site.origin!==origin)throw Error('invalid site origin');
@@ -18,7 +23,7 @@ export function configuredNotifications(env=process.env){
  const required=['NOTIFICATIONS_SECRET','NOTIFICATIONS_EVENT_SECRET','NOTIFICATIONS_ORIGIN','NOTIFICATIONS_R2_ENDPOINT','NOTIFICATIONS_R2_BUCKET','NOTIFICATIONS_R2_ACCESS_KEY_ID','NOTIFICATIONS_R2_SECRET_ACCESS_KEY','NOTIFICATIONS_WALINE_ORIGIN'];
  if(env.NOTIFICATIONS_ENABLED!=='true'||required.some(k=>!env[k]?.trim()))return null;
  if(!/^[A-Za-z0-9_-]{32,256}$/.test(env.NOTIFICATIONS_SECRET)||!/^[A-Za-z0-9_-]{32,256}$/.test(env.NOTIFICATIONS_EVENT_SECRET)||env.NOTIFICATIONS_SECRET===env.NOTIFICATIONS_EVENT_SECRET||[env.NOTIFICATIONS_SECRET,env.NOTIFICATIONS_EVENT_SECRET].includes(env.WEBSITE_PUBLISHING_TOKEN)||env.NOTIFICATIONS_R2_BUCKET===env.WEBSITE_R2_BUCKET)throw Error('invalid notification isolation');
- const {origin,waline,privacy}=configuredCommentReader(env);
+ const {origin,waline,privacy}=readerSettings(env);
  const endpoint=new URL(env.NOTIFICATIONS_R2_ENDPOINT);if(endpoint.protocol!=='https:'||!endpoint.hostname.endsWith('.r2.cloudflarestorage.com')||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||endpoint.pathname!=='/')throw Error('invalid storage endpoint');
  const client=new S3Client({region:'auto',endpoint:endpoint.origin,credentials:{accessKeyId:env.NOTIFICATIONS_R2_ACCESS_KEY_ID,secretAccessKey:env.NOTIFICATIONS_R2_SECRET_ACCESS_KEY}});
  const store=createNotificationStore(client,env.NOTIFICATIONS_R2_BUCKET);const service=createNotificationService({store,secret:env.NOTIFICATIONS_SECRET,eventSecret:env.NOTIFICATIONS_EVENT_SECRET,origin,protectMessage:privacy.message});

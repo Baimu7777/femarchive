@@ -1,0 +1,24 @@
+/* 独立存档页不加载文库的通用样式。 */
+.article > h1 {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  text-spacing-trim: space-all;
+}
+
+/* 保持顶部的两个链接各自完整，窄屏让它们独占一行。 */
+body > div:first-child > a {
+  display: inline-block;
+}
+
+@media (max-width: 720px) {
+  body > div:first-child > span {
+    display: block;
+    margin-block: 0.25em;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  body > div:first-child > a:first-of-type {
+    margin-left: 0 !important;
+  }
+}

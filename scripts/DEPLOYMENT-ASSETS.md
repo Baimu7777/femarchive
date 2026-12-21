@@ -3,6 +3,7 @@
 `build.sh` runs `node scripts/optimize-deployment.mjs public` after Hugo.
 This changes only generated output; archive source pages and original fonts remain intact.
 
+- Standalone topic pages receive the title and navigation rules from `assets/css/allsis-topic.css` in their generated HTML. Run the same optimization after Hugo to preview these rules locally.
 - Archived JPEG, PNG, WebP and GIF data URLs become shared, SHA-256-named files under `/allsis/media/`. Image bytes are not re-encoded or resized. Unknown data formats stay inline.
 - The site uses the full `static/fonts/lxgw-wenkai.woff2` font. No characters are removed. Two known identical TTF copies are omitted from the deployment output only after validating the WOFF2 file.
 - Future imports receive the same optimization on the next production build.

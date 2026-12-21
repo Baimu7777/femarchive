@@ -1,5 +1,5 @@
 {{- $sections := slice
-  (dict "key" "posts" "name" "文章" "unit" "篇" "limit" 4)
+  (dict "key" "posts" "name" "文章" "unit" "篇" "limit" 5)
   (dict "key" "lexicon" "name" "词条" "unit" "条" "limit" 6)
   (dict "key" "news" "name" "新闻" "unit" "则" "limit" 3)
   (dict "key" "figures" "name" "人物" "unit" "位" "limit" 4)
@@ -15,7 +15,7 @@
 {{- $picks := slice -}}
 {{- /* Use stable public paths so a pick can come from any section. */ -}}
 {{- range slice
-  "/posts/261024/" "/posts/261001/" "/posts/261035/" "latest-news"
+  "/posts/261024/" "/posts/261001/" "/posts/261052/" "latest-news"
   "/lexicon/49e230e7-4f40-406e-b16b-9d258cb1e047/"
   "/posts/261023/" "/posts/261025/" "/posts/261026/" -}}
   {{- if eq . "latest-news" -}}

@@ -2,11 +2,10 @@ import {sessionWanted} from './notification-state.js';
 import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
-import {submitComment} from './notification-transport.js?v=3';
-import {readComments} from './comment-read.js';
-import {prepareAnonymousIdentity} from './comment-avatars.js';
+import {submitComment} from './notification-transport.js?v=guest-1';
+import {readComments} from './comment-read.js?v=guest-2';
 export const REPORT_CACHE_TTL = 5 * 60 * 1000;
-const cacheKey = server => `archive-reports:v2:${server}`;
+const cacheKey = server => `archive-reports:v4:${server}`;
 export function readReportCache(storage, key, catalog, now = Date.now()) {
   try {
     const raw = storage.getItem(key);
@@ -83,8 +82,7 @@ function mountEditor(root, { onSubmitted, edit } = {}) {
       if(edit){
         await updateReport({url:reportPath(submittedPage), id:edit.id, comment, turnstile:token});
       }else{
-        const id=prepareAnonymousIdentity(localStorage,root.dataset.server,()=>crypto.randomUUID());
-        await request(root.dataset.server,'?lang=zh-CN',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nick:form.elements.nick.value.trim()||`匿名·${id||crypto.randomUUID().slice(0,12)}`,comment,url:reportPath(submittedPage),ua:navigator.userAgent,turnstile:token,...(replyId?{pid:replyId,rid:root.dataset.rootId||replyId}:{})})});
+        await request(root.dataset.server,'?lang=zh-CN',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nick:form.elements.nick.value.trim()||'匿名',comment,url:reportPath(submittedPage),ua:navigator.userAgent,turnstile:token,...(replyId?{pid:replyId,rid:root.dataset.rootId||replyId}:{})})});
       }
       if(detail.value===snapshot && quote===submittedQuote && page()===submittedPage){
         detail.value='';
@@ -191,7 +189,7 @@ async function mountHome(root){
     const item=document.createElement('article');item.className='report-item'+(isReply?' report-item--reply':'');item.dataset.time=String(new Date(comment.time).getTime());
     const floor=floors.get(node);
     item.id=`report-${encodeURIComponent(JSON.stringify([node.path,node.id]))}`;
-    const author=value=>value?.nick?.startsWith('匿名·')?'匿名':value?.nick||'匿名';
+    const author=value=>value?.nick||'匿名用户';
     const read=value=>unpackReport(typeof value?.orig==='string'
       ? value.orig
       : new DOMParser().parseFromString(value?.comment||'','text/html').body.textContent);

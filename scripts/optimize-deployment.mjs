@@ -6,6 +6,14 @@ import { pathToFileURL } from 'node:url';
 const fontHash = '39ad71264b588165b469e35e6afb162a378dacd1f95348160240ba9038ac3009';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
+// Standalone snapshots have their own <head>. Style only the generated copy.
+const topicStyle = readFileSync(new URL('../assets/css/allsis-topic.css', import.meta.url), 'utf8');
+export function styleArchiveTopic(html) {
+  const end = html.indexOf('</head>');
+  if (end < 0 || html.slice(0, end).includes('id="allsis-topic-layout"')) return html;
+  return html.slice(0, end) + '<style id="allsis-topic-layout">\n' + topicStyle + '</style>\n' + html.slice(end);
+}
+
 // Keep the original bytes: only remove base64 overhead and repeated copies.
 // Unknown data types and small inline icons remain untouched.
 export function externalizeImages(html, save) {
@@ -47,12 +55,13 @@ export function optimizeDeployment(output) {
   let pages = 0;
   for (const path of files(join(output, 'allsis', 'topics')).filter(path => path.endsWith('.html'))) {
     const original = readFileSync(path, 'utf8');
-    const updated = externalizeImages(original, (name, bytes) => {
+    const optimized = externalizeImages(original, (name, bytes) => {
       if (written.has(name)) return;
       mkdirSync(media, { recursive: true });
       writeFileSync(join(media, name), bytes);
       written.add(name);
     });
+    const updated = styleArchiveTopic(optimized);
     if (updated !== original) {
       writeFileSync(path, updated);
       pages++;

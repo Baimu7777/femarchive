@@ -1,4 +1,5 @@
 import {commentPrivacy} from './comment-privacy.mjs';
+import {automaticName,readHistory,labelRows} from './anonymous.mjs';
 import {readThread} from './comment-reader.mjs';
 import {validPath,reserveCount,addressKey,createWindowLimiter} from './service.mjs';
 import {commentSizeError, MAX_REQUEST_UNITS, TOO_LARGE} from '../static/js/comment-limits.js';
@@ -19,7 +20,7 @@ function commentRejection(result,status){
  return {errno:code||1,errmsg:message+reference};
 }
 
-export function createCommentBridge({service,store,origin,waline,forumOrigins,privacy=commentPrivacy(origin,forumOrigins),secret,reportEditToken,fetch:transport=fetch,now=Date.now}){
+export function createCommentBridge({service,numberService=()=>service,store,origin,waline,forumOrigins,privacy=commentPrivacy(origin,forumOrigins),secret,reportEditToken,fetch:transport=fetch,now=Date.now}){
  const burst=createWindowLimiter(30,60000,now);
  const lookupBurst=createWindowLimiter(30,60000,now);
  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'private, no-store'}});
@@ -27,13 +28,15 @@ export function createCommentBridge({service,store,origin,waline,forumOrigins,pr
  return async (req,ip=null)=>{
   const query=new URL(req.url).searchParams;
   const operation=query.get('operation');
-  const update=operation==='comment-edit';
+  const update=operation==='comment-like';
+  if(operation&&!['comments','comment-like','report-edit','report-ownership'].includes(operation))
+   return json({errno:1,errmsg:'操作不支持。'},400);
   const editingId=query.get('id');
   let target;
   try{target=new URL(waline);}catch{return json({errno:1,errmsg:'评论服务配置无效。'},503);}
   if(target.protocol!=='https:'||target.username||target.password||target.search||target.hash||target.pathname!=='/'||target.port)return json({errno:1,errmsg:'评论服务配置无效。'},503);
   if(operation==='comments' && req.method==='GET'){
-   return readThread({request:req,origin,waline:target.origin,privacy,transport,json});
+   return readThread({request:req,origin,waline:target.origin,privacy,transport,json,numberService});
   }
   const edit=operation==='report-edit';
   const ownership=operation==='report-ownership';
@@ -42,7 +45,7 @@ export function createCommentBridge({service,store,origin,waline,forumOrigins,pr
   const cookie=req.headers.get('cookie'),owner=service.identity(cookie);if(!owner)return json({errno:1,errmsg:'通知身份失效，请刷新页面后重试。'},401);
   if(!req.headers.get('content-type')?.startsWith('application/json'))return json({errno:1,errmsg:'请求格式无效。'},415);
   try{
-   if(update&&(!/^[a-zA-Z0-9_-]{1,100}$/.test(editingId||'')||!req.headers.get('authorization')))return json({errno:1,errmsg:'请登录后修改评论。'},403);
+   if(update&&!/^[a-zA-Z0-9_-]{1,100}$/.test(editingId||''))return json({errno:1,errmsg:'评论编号无效。'},400);
    const raw=await req.text();
    if(raw.length>MAX_REQUEST_UNITS)return json({errno:1,errmsg:TOO_LARGE},413);
    const body=JSON.parse(raw);
@@ -54,6 +57,9 @@ export function createCommentBridge({service,store,origin,waline,forumOrigins,pr
    if(ownership){
     if(!Array.isArray(body)||body.length>24||!body.every(row=>row&&validReport(row.id,row.path)))
      return json({errno:1,errmsg:'申报编号无效。'},400);
+   }else if(update){
+    if(!body||typeof body.like!=='boolean'||Object.keys(body).length!==1)
+     return json({errno:1,errmsg:'只能更改点赞状态。'},400);
    }else if(!body||!validPath(body.url)||typeof body.comment!=='string'||
      (edit&&(!validReport(body.id,body.url)||!body.comment.trim())))
     return json({errno:1,errmsg:'评论格式无效。'},400);
@@ -85,7 +91,15 @@ export function createCommentBridge({service,store,origin,waline,forumOrigins,pr
     return json({errno:0});
    }
    // Waline checks the site origin. Use the configured origin validated above.
-   const headers={'content-type':'application/json',origin};const auth=req.headers.get('authorization');if(auth){if(!/^Bearer [a-zA-Z0-9._~-]{1,4096}$/.test(auth))return json({errno:1,errmsg:'登录信息无效。'},400);headers.authorization=auth;}
+   const headers={'content-type':'application/json',origin};
+   if(!update){
+    for(const key of ['token','user','user_id','email','mail','link','avatar','type'])delete body[key];
+    if(service.anonymousName&&automaticName(body.nick)){
+     try{
+      body.nick=await service.anonymousName(cookie,body.url,()=>readHistory({origin,waline:target.origin,transport},body.url));
+     }catch{return json({errno:1,errmsg:'暂时无法分配匿名编号，内容尚未发送，请稍后重试。'},503);}
+    }
+   }
    const endpoint=target.origin+'/api/comment'+(update?'/'+editingId:'')+'?lang=zh-CN';
    const upstream=await transport(endpoint,{method:update?'PUT':'POST',headers,body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(20000)});
    let result;
@@ -99,6 +113,9 @@ export function createCommentBridge({service,store,origin,waline,forumOrigins,pr
    }
    if(!upstream.ok||result.errno||result.errmsg)return json(commentRejection(result,upstream.status),upstream.status);
    result=privacy.clean(result);
+   // Waline inserts a successful response immediately. Sanitize old nicknames
+   // on this path too, without delaying an already accepted write for a lookup.
+   labelRows(Array.isArray(result.data)?result.data:[result.data],null);
    if(update)return json(result);
    const id=String(result.data?.objectId??'');
    try{

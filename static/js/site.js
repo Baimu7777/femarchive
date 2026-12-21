@@ -318,7 +318,7 @@
       const selector = '.waline-comment-count';
 
       try {
-        walineCommentModulePromise ||= import('/vendor/waline.js?v=community-3');
+        walineCommentModulePromise ||= import('/vendor/waline.js?v=guest-1');
         const { commentCount } = await walineCommentModulePromise;
 
         if (typeof walineCommentAbort === 'function') {
@@ -343,7 +343,7 @@
       if (!targets.length) return;
 
       try {
-        walinePageviewModulePromise ||= import('/vendor/waline.js?v=community-3');
+        walinePageviewModulePromise ||= import('/vendor/waline.js?v=guest-1');
         const { pageviewCount } = await walinePageviewModulePromise;
 
         if (typeof walinePageviewAbort === 'function') {

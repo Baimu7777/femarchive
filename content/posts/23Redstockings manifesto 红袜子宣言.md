@@ -8,8 +8,6 @@ comments: true
 author: "Redstockings"
 categories:
   - "理论分野"
-tags:
-  - "herstory"
 related_reading:
   - "posts/261025"
   - "posts/261026"

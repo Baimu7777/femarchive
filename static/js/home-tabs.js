@@ -1,4 +1,5 @@
 import { latestArticleComments } from './article-activity.js';
+import { paintCommentMark } from './lexicon-talk.js';
 
 const previewSize = 5;
 
@@ -170,4 +171,11 @@ function mountFeeds(root) {
 
 if (typeof document !== 'undefined' && document.documentElement.classList.contains('reading-edition')) {
   document.querySelectorAll('.publication-feeds').forEach(mountFeeds);
+
+  // Reuse the homepage count request, drawing only the lexicon's inline bubble.
+  for (const count of document.querySelectorAll('.publication-lexicon-marks .waline-comment-count')) {
+    const paint = () => paintCommentMark(count.parentElement, Number(count.textContent));
+    new MutationObserver(paint).observe(count, { childList: true, characterData: true, subtree: true });
+    paint();
+  }
 }

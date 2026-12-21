@@ -73,7 +73,6 @@
 <details class="feedback-entry"><summary>申报此词条问题</summary>{{ partial "feedback-editor.html" . }}</details>
 {{ if site.Params.comments.enable }}      <details class="lexicon-comments" open aria-label="讨论区">
         <summary>讨论区</summary>
-        <div class="lexicon-comments__heading"><button type="button" class="comment-panel__login" data-lexicon-login hidden>登录</button></div>
         <div data-lexicon-waline data-comment-ui="{{ "/js/comment-ui.js" | relURL }}?v={{ readFile "static/js/comment-ui.js" | md5 }}"
              data-server="{{ site.Params.comments.serverURL }}"
              data-lang="{{ site.Params.comments.lang | default "zh-CN" }}"
@@ -84,7 +83,7 @@
 {{ end }}    </div>
   </dialog>
   <script type="application/json" data-lexicon-data>{{ $entries | jsonify | safeJS }}</script>
-  <script src="{{ "js/lexicon.js" | relURL }}?v={{ readFile "static/js/lexicon.js" | md5 }}" defer></script>
+  <script type="module" src="{{ "js/lexicon.js" | relURL }}?v={{ readFile "static/js/lexicon.js" | md5 }}"></script>
   {{ else }}
     <p class="empty-state">词条正在整理中。</p>
   {{ end }}

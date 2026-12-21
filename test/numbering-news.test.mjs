@@ -339,3 +339,20 @@ test('a changed, added or removed collected comment is not a body update', () =>
     assert.equal(readDocument(bytes).metadata.lastmod, changed.date);
   }
 });
+
+test('publication uses the new group byline on creation, readback and updates', () => {
+  const plan = { slug: '261000', date: '2026-03-26T16:03:16+08:00' };
+  const entry = { title: '文章', section: 'posts', categories: [], tags: [] };
+  const write = (fields, previous = null) => writeDocument({ ...entry, ...fields }, '正文', previous, plan);
+  assert.equal(readDocument(write({})).metadata.author, '全女共议组');
+  const unsigned = readDocument(Buffer.from('---\ntitle: 词条\n---\n\n正文'));
+  assert.equal(articleFields(unsigned, 'lexicon').author, '全女共议组');
+  const personal = write({ author: '豆瓣-个人' });
+  assert.equal(readDocument(write({}, personal)).metadata.author, '豆瓣-个人');
+  for (const author of ['豆瓣-女议组', '豆瓣女议组']) {
+    assert.equal(readDocument(write({ author })).metadata.author, '全女共议组');
+    const revised = readDocument(write({ author }, personal));
+    assert.equal(revised.metadata.author, '全女共议组');
+    assert.equal(revised.metadata.lastmod, undefined);
+  }
+});

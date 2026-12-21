@@ -26,7 +26,7 @@
     "summary" (partial "preview-text.html" (dict "page" $page "limit" 10000))
     "content" ($content | plainify | replaceRE `\s+` " " | strings.TrimSpace)
     "readingCategories" (partial "reading-categories.html" $page)
-    "categories" (default (slice) $page.Params.categories) "tags" (default (slice) $page.Params.tags)) -}}
+    "categories" (default (slice) $page.Params.categories) "tags" (partial "publication-tags.html" $page)) -}}
 {{- end -}}
 {{- range site.Data.allsis.items -}}
   {{- if and (findRE `^/allsis/topics/[0-9]+/([0-9]+/)?$` .localUrl) (fileExists (printf "static%sindex.html" .localUrl)) -}}

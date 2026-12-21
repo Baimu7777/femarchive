@@ -1,5 +1,6 @@
 // Local and build-time audit only. Never import this module from an API entry.
 // Ported from the reviewed publication auditor; no private denylist is embedded.
+import { openDeploymentCache, outputDigest } from "./publication-cache.mjs";
 import { isUtf8 } from "node:buffer";
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
@@ -220,8 +221,8 @@ class Audit {
         if (result.exhausted)
             this.add("DECODE_LIMIT", path, true);
     }
-    reserve(bytes, path) {
-        if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > this.limits.maxFileBytes ||
+    reserve(bytes, path, max = this.limits.maxFileBytes) {
+        if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > max ||
             this.totalBytes + bytes > this.limits.maxTotalBytes) {
             this.add("LIMIT_EXCEEDED", path, true);
             return false;
@@ -288,7 +289,7 @@ class Audit {
         if (!ended)
             this.add("UNREADABLE_METADATA", path, true);
     }
-    async directory(root) {
+    async directory(root, cache) {
         const visit = async (absolute, relative, depth) => {
             if (this.stopped)
                 return;
@@ -322,8 +323,23 @@ class Audit {
                     if (!this.reserve(stat.size, relative))
                         return;
                     const bytes = await readRegularFile(absolute, this.limits.maxFileBytes);
+                    if (bytes.length !== stat.size) throw new AuditFailure("CHANGED_DURING_AUDIT");
                     this.result.checked++;
+                    // Always inspect names and check file types and limits. Only the
+                    // expensive decoders can be skipped for an identical final file.
+                    const key = cache && outputDigest(relative, bytes);
+                    const extra = cache?.previous.get(key);
+                    if (extra !== undefined) {
+                        // Cached PNG metadata still counts toward the total byte budget.
+                        if (!this.reserve(extra, relative, this.limits.maxTotalBytes)) return;
+                        cache.current.set(key, extra);
+                        this.result.incremental.reused++;
+                        return;
+                    }
+                    const before = this.totalBytes;
+                    if (this.result.incremental) this.result.incremental.scanned++;
                     this.binary(bytes, "FORBIDDEN_CONTENT", relative);
+                    if (cache) cache.current.set(key, this.totalBytes - before);
                 }
                 else
                     this.add("UNSUPPORTED_ENTRY", relative, true);
@@ -582,10 +598,22 @@ export async function auditPublication(options) {
     if (!Array.isArray(values) || (!values.length && options.libraryHosts !== true) || values.length > 1024 ||
         values.some((value) => typeof value !== "string" || !value.trim() || value.length > 4096))
         return invalid();
-    const audit = new Audit(limits, [...new Set(values.map(normalize))], options.libraryHosts === true);
+    const needles = [...new Set(values.map(normalize))];
+    const libraryHosts = options.libraryHosts === true;
+    const audit = new Audit(limits, needles, libraryHosts);
     try {
-        if (options.directory)
-            await audit.directory(resolve(options.directory));
+        if (options.directory) {
+            const root = resolve(options.directory);
+            let cache = null;
+            if (options.incremental) {
+                if (root !== resolve("public") || options.forbiddenFile !== undefined) return invalid();
+                audit.result.incremental = { scanned: 0, reused: 0, saved: false };
+                cache = await openDeploymentCache({ limits, needles, libraryHosts }, readRegularFile);
+            }
+            await audit.directory(root, cache);
+            if (cache && audit.result.checked && audit.result.complete && !audit.result.findings.length)
+                audit.result.incremental.saved = await cache.save();
+        }
         else
             await audit.git(resolve(options.git));
     }

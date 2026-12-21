@@ -1,13 +1,17 @@
 {{ $events := where . "Params.event" true }}
 {{ $concepts := complement $events . }}
-<div class="publication-lexicon-columns">
+{{ $limit := 3 }}
+<div class="publication-lexicon-columns" style="--lexicon-count: {{ $limit }}">
 {{ with sort $concepts "Lastmod" "desc" }}
 <section class="publication-lexicon-concepts" aria-label="立场与观点">
   <h3>立场与观点</h3>
-  <dl data-publication-activity="3">
+  <dl data-publication-activity="{{ $limit }}">
     {{ range $index, $entry := . }}
-      <div data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}"{{ if ge $index 3 }} hidden{{ end }}>
-        <dt><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ with index (dict "positive" "女权立场" "negative" "反女权立场") (.Params.polarity | default "") }} <span class="lexicon-mark lexicon-mark--{{ $entry.Params.polarity }}" aria-label="{{ . }}" title="{{ . }}">{{ if eq $entry.Params.polarity "positive" }}＋{{ else }}－{{ end }}</span>{{ end }}</dt>
+      <div data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}"{{ if ge $index $limit }} hidden{{ end }}>
+        <dt><a href="{{ .RelPermalink }}">{{ .Title }}</a><span class="publication-lexicon-marks">
+          {{ with index (dict "positive" "女权立场" "negative" "反女权立场") (.Params.polarity | default "") }}<span class="lexicon-mark lexicon-mark--{{ $entry.Params.polarity }}" aria-label="{{ . }}" title="{{ . }}">{{ if eq $entry.Params.polarity "positive" }}＋{{ else }}－{{ end }}</span>{{ end }}
+          <span class="waline-comment-count" data-path="{{ .Params.comment_path | default .RelPermalink }}" hidden></span>
+        </span></dt>
         <dd>
           {{ with partial "preview-text.html" (dict "page" . "limit" 52) }}
             <p class="publication-excerpt">{{ replaceRE "^([^。！？]+[。！？]).*$" "$1" . }}</p>
@@ -21,15 +25,20 @@
 {{ with sort $events "Lastmod" "desc" }}
 <section class="publication-lexicon-events" aria-label="事件与历史">
   <h3>事件与历史</h3>
-  <ul data-publication-activity="3">
+  <ul data-publication-activity="{{ $limit }}">
     {{ range $index, $_ := . }}
-      <li data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}"{{ if ge $index 3 }} hidden{{ end }}>
-        <h4><a href="{{ .RelPermalink }}">{{ .Title }}</a> {{ partial "lexicon-event-mark.html" . }}</h4>
+      <li data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}"{{ if ge $index $limit }} hidden{{ end }}>
         {{ $intro := partial "preview-text.html" (dict "page" . "limit" 92) }}
-        {{ with findRE `(?:18|19|20)[0-9]{2}年(?:[0-9]{1,2}月(?:[0-9]{1,2}日)?)?` $intro 1 }}
-          <p class="publication-meta">{{ index . 0 }}</p>
-        {{ end }}
-        {{ with partial "preview-text.html" (dict "page" . "limit" 58) }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
+        <h4>
+          <a href="{{ .RelPermalink }}">{{ .Title }}</a><span class="publication-lexicon-marks">
+            {{ partial "lexicon-event-mark.html" . }}
+            <span class="waline-comment-count" data-path="{{ .Params.comment_path | default .RelPermalink }}" hidden></span>
+          </span>
+          {{ with findRE `(?:18|19|20)[0-9]{2}年(?:[0-9]{1,2}月(?:[0-9]{1,2}日)?)?` $intro 1 }}
+            <span class="publication-meta">{{ index . 0 }}</span>
+          {{ end }}
+        </h4>
+        <p class="publication-excerpt">{{ partial "preview-text.html" (dict "page" . "limit" 58) }}</p>
       </li>
     {{ end }}
   </ul>

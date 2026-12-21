@@ -16,7 +16,7 @@ export async function submitComment(url,options){
  let target='/api/community';
  if(options.method==='PUT'){
   const id=new URL(url).pathname.split('/').pop();
-  target+='?operation=comment-edit&id='+encodeURIComponent(id);
+  target+='?operation=comment-like&id='+encodeURIComponent(id);
  }
  return fetch(target,{...options,credentials:'same-origin',redirect:'error'});
 }

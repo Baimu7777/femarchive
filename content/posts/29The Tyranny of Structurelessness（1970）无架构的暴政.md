@@ -8,10 +8,6 @@ comments: true
 author: "[Jo Freeman](https://en.wikipedia.org/wiki/Jo_Freeman)"
 categories:
   - "理论分野"
-tags:
-  - "激进女权"
-  - "去中心化团体"
-  - "kol"
 related_reading:
   - ""
 original_url: "[原文](https://www.jofreeman.com/joreen/tyranny.htm?utm_source=chatgpt.com)<br>[繁体翻译来源](https://www.marxists.org/chinese/reference-books/mia-chinese-jo-freeman-1972.htm)<br>[简体翻译来源](https://mp.weixin.qq.com/s/JFxpZeZuJ83vEhU56GCOqg)"

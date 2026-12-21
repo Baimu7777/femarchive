@@ -1,3 +1,5 @@
+import { commentMark, paintCommentMark } from './lexicon-talk.js';
+
 // 词条目录：字母与立场筛选、词语卡片、词条之间的自动互链与返回。
 // 行为对齐论坛的词条页；目录数据由页面内嵌的 JSON 提供，词条正文在打开卡片时
 // 才从词条自己的页面读取，目录页不随词条数量变成一整本书。
@@ -27,14 +29,6 @@
 
   // 已经有人讨论过的词条，在立场和事件标记旁边再挂一个带条数的小对话框。
   var counts = Object.create(null);
-  function commentMark(total) {
-    if (!total) return '';
-    var shown = total > 99 ? '99+' : String(total);
-    var label = total + ' 条评论';
-    return '<span class="lexicon-talk lexicon-talk--' + shown.length + '" title="' + label + '" aria-label="' + label + '">'
-      + '<svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 13.8214 2.48697 15.5291 3.33782 17L2.5 21.5L7 20.6622C8.47087 21.513 10.1786 22 12 22Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-      + '<span class="lexicon-talk__count">' + shown + '</span></span>';
-  }
 
   function markFor(entry) {
     var html = '';
@@ -68,9 +62,9 @@
     if (waline) { try { waline.update({ path: entry.url }); } catch (e) { /* keep the card usable */ } return; }
     if (walineLoading) return;
     walineLoading = true;
-    Promise.all([import('/js/comment-avatars.js'), import(walineHost.getAttribute('data-comment-ui') || '/js/comment-ui.js')]).then(function (helpers) {
-      helpers[0].prepareAnonymousIdentity(window.localStorage, walineHost.getAttribute('data-server'), function () { return crypto.randomUUID(); });
-      return import('/vendor/waline.js?v=community-3').then(function (mod) {
+    Promise.all([import('/js/comment-avatars.js?v=guest-1'), import(walineHost.getAttribute('data-comment-ui') || '/js/comment-ui.js')]).then(function (helpers) {
+      helpers[0].prepareAnonymousIdentity(window.localStorage);
+      return import('/vendor/waline.js?v=guest-2').then(function (mod) {
       // The same emoji packs as the article pages, from the site configuration.
       var emoji;
       try { emoji = JSON.parse(walineHost.getAttribute('data-emoji') || 'null'); } catch (e) { emoji = null; }
@@ -84,12 +78,14 @@
         pageview: false,
         reaction: false,
         search: false,
+        login: 'disable',
+        noRss: true,
         meta: ['nick'],
         requiredMeta: [],
         emoji: Array.isArray(emoji) && emoji.length ? emoji : undefined,
         locale: { placeholder: '添加讨论', submit: '发布' },
       });
-      helpers[1].mountCommentControls(walineHost, dialog.querySelector('[data-lexicon-login]'));
+      helpers[1].mountCommentControls(walineHost);
       });
     }).catch(function () {
       walineHost.textContent = '评论组件暂时无法加载。';
@@ -375,9 +371,7 @@
   function paintCounts() {
     Array.prototype.slice.call(root.querySelectorAll('.lexicon-list a[data-lexicon-entry]')).forEach(function (link) {
       var total = counts[link.getAttribute('data-lexicon-entry')];
-      var existing = link.querySelector('.lexicon-talk');
-      if (existing) existing.parentNode.removeChild(existing);
-      if (total) link.insertAdjacentHTML('beforeend', commentMark(total));
+      paintCommentMark(link, total);
     });
   }
 

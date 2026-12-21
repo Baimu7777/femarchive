@@ -1,10 +1,11 @@
 import {createHmac,randomUUID,timingSafeEqual,createHash} from 'node:crypto';
+import {createNumberDirectory} from './anonymous.mjs';
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const mac=(secret,text)=>createHmac('sha256',secret).update(text).digest('hex');
 export function canonical(x){if(Array.isArray(x))return '['+x.map(canonical).join(',')+']';if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}';return JSON.stringify(x);}
 export const signEvent=(secret,time,payload)=>mac(secret,time+'.'+canonical(payload));
 function equal(a,b){return typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b));}
-export function validPath(path){return typeof path==='string'&&path.length<300&&!path.includes('..')&&/^\/(?:feedback\/(?:posts\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)?|(?:posts|group-affairs)\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)$/u.test(path);}
+export function validPath(path){return path==='/submission-guidelines/'||typeof path==='string'&&path.length<300&&!path.includes('..')&&/^\/(?:feedback\/(?:posts\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)?|(?:posts|group-affairs)\/[a-zA-Z0-9-]+\/|news\/\d+\/|figures\/[a-zA-Z0-9-]+\/|lexicon\/[a-f0-9-]+\/)$/u.test(path);}
 const safeId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(x);
 const plain=(x,n)=>typeof x==='string'?x.replace(/<[^>]*>/g,'').slice(0,n):'';
 // A free first line of defence: a fixed window per warm instance, no storage
@@ -46,6 +47,16 @@ export function createNotificationService({store,secret,eventSecret,origin,prote
   if(!owner||!safeId(id)||!validPath(path))return false;
   const record=await store.read('bindings/'+digest(id));
   return record?.value.owner===owner&&record.value.path===path;
+ }
+ const numbers=createNumberDirectory({store,digest,scope:(type,path,value)=>mac(secret,type+'|'+path+'|'+value)});
+ async function anonymousName(cookie,path,history){
+  const owner=configured&&identity(cookie);
+  if(!owner||!validPath(path))throw Error('invalid discussion');
+  return numbers(path,{owner,history});
+ }
+ async function anonymousIndex(path,rows,history){
+  if(!configured||!validPath(path))throw Error('invalid discussion');
+  return numbers(path,{rows,history});
  }
  async function deliver(payload){
   if(!safeId(payload.id)||!safeId(String(payload.commentId))||!safeId(String(payload.parentId))||!validPath(payload.path))return json({error:'事件格式无效。'},400);
@@ -101,5 +112,5 @@ export function createNotificationService({store,secret,eventSecret,origin,prote
    await mutate('inboxes/'+owner,box=>{if(!box)return null;for(const item of box.items)if(data.id?item.id===value:item.id<=value)item.read=true;return box;});return json({ok:true});
   }catch(error){return json({error:error instanceof SyntaxError?'格式无效。':'通知暂时无法更新。'},error instanceof SyntaxError?400:503);}
  }
- handler.bind=bind;handler.owns=owns;handler.identity=identity;handler.event=deliver;return handler;
+ handler.anonymousIndex=anonymousIndex;handler.anonymousName=anonymousName;handler.bind=bind;handler.owns=owns;handler.identity=identity;handler.event=deliver;return handler;
 }

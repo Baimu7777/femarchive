@@ -409,9 +409,10 @@ export function writeDocument(value, body, previous, plan) {
     // Entries carry no taxonomy. Empty arrays would still render as front
     // matter keys, so only write the ones that actually have values.
     const news = datedSection(value.section);
+    const author = articleAuthor(value, value.section);
     const metadata = { title: value.title,
       // A news item has no author unless one is given, and no categories.
-      ...(news ? (value.author ? { author: value.author } : {}) : { author: value.author ?? '豆瓣-女议组' }),
+      ...(author ? { author } : {}),
       // The date Hugo shows and sorts by. A news item keeps the day it
       // happened; everything else is dated when the archive first takes it.
       date: news && value.publishDate ? value.publishDate : plan.date,
@@ -443,7 +444,7 @@ export function writeDocument(value, body, previous, plan) {
   if (plan.date && mainText(document.body, document.metadata.publication_layout) !== mainText(body, value.presentation)) {
     managed.lastmod = plan.date;
   }
-  if ('author' in value) managed.author = value.author;
+  if ('author' in value) managed.author = articleAuthor(value, value.section);
   if ('license' in value) managed.license = value.license;
   if (value.replaceTags === true) managed.tags = value.tags;
   if ('relatedTerms' in value) managed.related_terms = value.relatedTerms;
@@ -666,9 +667,12 @@ export function newsFields(metadata) {
   const date = metadata.date instanceof Date ? metadata.date.toISOString() : typeof metadata.date === 'string' ? metadata.date.trim() : '';
   return { ...(date ? { publishDate: date } : {}), ...readNewsSource(metadata.original_url) };
 }
+const GROUP_AUTHOR = '全女共议组';
 export function articleAuthor(metadata, section) {
-  if (text(metadata.author, 200, true)) return metadata.author;
-  return datedSection(section) ? undefined : '豆瓣-女议组';
+  const author = metadata.author;
+  if (!text(author, 200, true)) return datedSection(section) ? undefined : GROUP_AUTHOR;
+  // Saved drafts may still carry the previous group byline.
+  return /^豆瓣-?女议组$/u.test(author.trim()) ? GROUP_AUTHOR : author;
 }
 export function articleFields(document, section) {
   const discussion = discussionFields({ ...document, body: recoverBodyLayouts(document.body) });

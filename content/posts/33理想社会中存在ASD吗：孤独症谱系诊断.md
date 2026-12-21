@@ -9,10 +9,6 @@ author: "匿名"
 categories:
   - "理论分野"
   - "思考讨论"
-tags:
-  - "虜社疾病诊断"
-  - "自我觉察"
-  - "孤独症谱系障碍"
 original_url: "[理想社会中存在ASD吗：孤独症谱系诊断](https://mp.weixin.qq.com/s/mDycXSqU-akYHu8d2_4bTA) "
 original_date: "2026-07-04"
 license: "该作品版权归原作者所有。"

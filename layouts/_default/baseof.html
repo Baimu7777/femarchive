@@ -2,6 +2,10 @@
 <html lang="zh-CN" class="{{ if .IsHome }}reading-edition{{ else }}reading-interior{{ end }}">
 <head>
   {{ partial "head.html" . }}
+  {{- $viewImages := or .IsPage (eq .Section "lexicon") -}}
+  {{ if $viewImages }}
+    <link rel="stylesheet" href="{{ "css/image-viewer.css" | relURL }}?v={{ readFile "static/css/image-viewer.css" | md5 }}">
+  {{ end }}
   {{ if .IsHome }}
   <script>
     if (/^#(?:publication-(?:editors|latest|comments)-title|home-index-(?:posts|lexicon|news|figures)|feedback(?:-title)?)$/.test(location.hash) || location.hash.startsWith('#report-')) {
@@ -22,6 +26,7 @@
   </main>
 {{ partial "footer.html" . }}
 {{ partial "notification-center.html" . }}
+{{ if $viewImages }}{{ partial "image-viewer.html" . }}{{ end }}
 {{- /* Versioned by content, so an unchanged script stays cached across builds. */}}
 <script src="{{ "js/site.js" | relURL }}?v={{ readFile "static/js/site.js" | md5 }}" defer></script>
 <script src="{{ "js/code-copy.js" | relURL }}?v={{ readFile "static/js/code-copy.js" | md5 }}" defer></script>

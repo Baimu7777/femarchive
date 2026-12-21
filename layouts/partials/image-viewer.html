@@ -1,0 +1,15 @@
+<dialog class="image-viewer" aria-label="图片查看" data-image-viewer>
+  <div class="image-viewer__tools">
+    <label class="image-viewer__zoom">
+      <span>缩放 <output>100%</output></span>
+      <input type="range" min="100" max="400" step="10" value="100" aria-label="图片缩放比例">
+    </label>
+    <a target="_blank" rel="noopener noreferrer" hidden>打开原链接 ↗</a>
+    <button type="button" data-fit>适应窗口</button>
+    <button type="button" data-close autofocus>关闭</button>
+  </div>
+  <div class="image-viewer__viewport" role="region" aria-label="图片" tabindex="0">
+    <img alt="" referrerpolicy="no-referrer" draggable="false">
+  </div>
+</dialog>
+<script type="module" src="{{ "js/image-viewer.js" | relURL }}?v={{ readFile "static/js/image-viewer.js" | md5 }}"></script>

@@ -4,10 +4,10 @@
 //
 //   node scripts/register-legacy-posts.mjs          rewrite the article registry
 //   node scripts/register-legacy-posts.mjs --include-lexicon  also refresh reviewed lexicon revisions
-//   node scripts/register-legacy-posts.mjs --check  fail if it is out of date
+//   node scripts/register-legacy-posts.mjs --check  compare with the committed tree
+//   node scripts/register-legacy-posts.mjs --worktree [--check]  refresh or check only already reviewed files before committing
 //
-// Each entry pins the committed Git blob of its file (`git ls-tree HEAD`, never
-// the working copy, so line endings cannot differ from what GitHub holds). The
+// By default each entry pins the committed Git blob of its file. The
 // receiver refuses the first adoption of a file edited after registration;
 // run this again after such an edit and commit the result.
 import { createHash } from 'node:crypto';
@@ -68,13 +68,24 @@ export const validExistingPostPath = value => typeof value === 'string'
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const entries = legacyEntries();
+  // Working-tree mode must never discover new paths or change an association.
+  // Use Git's normal path filters, just as when adding the reviewed files.
+  const worktree = process.argv.includes('--worktree');
+  const {existingPosts, validExistingPostPath} = worktree ? await import('../publishing/existing-posts.mjs') : {};
+  const entries = worktree ? structuredClone(existingPosts) : legacyEntries();
+  const revisionFor = path => git(worktree
+    ? ['hash-object', '--', path]
+    : ['rev-parse', '--verify', 'HEAD:' + path]).trim();
+  if (worktree) for (const post of Object.values(entries)) {
+    if (!validExistingPostPath(post.path)) throw Error('Invalid registered path');
+    post.revision = revisionFor(post.path);
+  }
   const next = registrySource(entries);
   // Refresh only the explicitly reviewed lexicon IDs. Never auto-adopt
   // every file under content/lexicon, including receiver-managed pages.
   const lexiconTarget = fileURLToPath(new URL('../publishing/imported-articles.mjs', import.meta.url));
   const lexicon = Object.fromEntries(Object.keys(importedArticles).map(id =>
-    [id, git(['rev-parse', '--verify', 'HEAD:' + articlePath(id)]).trim()]));
+    [id, revisionFor(articlePath(id))]));
   const nextLexicon = '// Public article identifiers and reviewed Git blob hashes only.\nexport const importedArticles = ' + JSON.stringify(lexicon, null, 2) + ';\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(lexiconTarget, 'utf8').replace(/\r\n/g, '\n') !== nextLexicon) {

@@ -22,7 +22,7 @@ test('the fourth editor pick follows the news section without changing when olde
   for(const name of ['posts','lexicon','meta'])put('layouts/partials/publication-home-'+name+'.html','');
   put('static/js/home-tabs.js','');
   const front=(title,date,extra='')=>'---\ntitle: "'+title+'"\ndate: '+date+'\n'+extra+'\n---\n正文';
-  for(const id of ['261024','261001','261035','261029'])put('content/posts/'+id+'.md',front(id,'2024-01-01'));
+  for(const id of ['261024','261001','261052','261035','261029'])put('content/posts/'+id+'.md',front(id,'2024-01-01'));
   const term='49e230e7-4f40-406e-b16b-9d258cb1e047';
   put('content/lexicon/'+term+'.md',front('三争三反','2024-02-01'));
   put('content/news/a.md',front('首则','2024-03-01'));
@@ -32,7 +32,7 @@ test('the fourth editor pick follows the news section without changing when olde
     const html=readFileSync(join(dir,'public/index.html'),'utf8');
     const list=html.split('id="publication-editors-list">')[1].split('</ul>')[0];
     assert.deepEqual([...list.matchAll(/<a href="([^"]+)"/g)].map(m=>m[1]),
-      ['/posts/261024/','/posts/261001/','/posts/261035/',news,'/lexicon/'+term+'/']);
+      ['/posts/261024/','/posts/261001/','/posts/261052/',news,'/lexicon/'+term+'/']);
   }
   check('/news/a/');
   put('content/news/b.md',front('新稿','2024-04-01'));

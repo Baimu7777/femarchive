@@ -5,24 +5,32 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+const termPartials = ['publication-term-url.html', 'publication-tags.html', 'publication-term-chip.html', 'publication-term-articles.html'];
 const hugo = process.env.HUGO_BINARY || 'hugo';
 let hasHugo = true;
 try { execFileSync(hugo, ['version'], { stdio: 'ignore' }); } catch { hasHugo = false; }
+
+async function installTermTemplates(root) {
+  for (const partial of termPartials) {
+    await copyFile(fileURLToPath(new URL('../layouts/partials/' + partial, import.meta.url)), join(root, 'layouts/partials', partial));
+  }
+  await writeFile(join(root,'hugo.toml'), 'baseURL="https://archive.example.com/"\n');
+  await writeFile(join(root,'layouts/_default/single.html'), '{{ range partial "publication-tags.html" . }}{{ partial "publication-term-chip.html" . }}{{ end }}{{ partial "publication-term-articles.html" . }}');
+}
+
 test('term chips link current lexicon entries and resolve pending names on a later website build', { skip: !hasHugo && 'Hugo is required for rendering checks' }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'publication-term-chip-'));
   try {
     for (const path of ['layouts/_default','layouts/partials','content/posts','content/lexicon']) await mkdir(join(root,path), {recursive:true});
-    await copyFile(fileURLToPath(new URL('../layouts/partials/publication-term-chip.html', import.meta.url)), join(root,'layouts/partials/publication-term-chip.html'));
-    await copyFile(fileURLToPath(new URL('../layouts/partials/publication-term-articles.html', import.meta.url)), join(root,'layouts/partials/publication-term-articles.html'));
-    await writeFile(join(root,'hugo.toml'), 'baseURL="https://archive.example.com/"\n');
-    await writeFile(join(root,'layouts/_default/single.html'), '{{ $page := . }}{{ range .Params.tags }}{{ partial "publication-term-chip.html" (dict "page" $page "name" .) }}{{ end }}{{ partial "publication-term-articles.html" . }}');
+    await installTermTemplates(root);
     await writeFile(join(root,'content/posts/article.md'), '---\ntitle: Article\ntags: [Known, Pending, Legacy]\nrelated_terms: [Known, Pending]\n---\nBody');
+    // The library lists entries inside the lexicon, outside the global page collection.
+    await writeFile(join(root,'content/lexicon/_index.md'), '---\ntitle: Lexicon\ncascade:\n  build:\n    list: local\n---\n');
     await writeFile(join(root,'content/lexicon/existing.md'), '---\ntitle: Known\n---\nDefinition');
     execFileSync(hugo,['--source',root,'--quiet']);
     let html = await readFile(join(root,'public/posts/article/index.html'),'utf8');
     assert.match(html, /href="\/lexicon\/existing\/"[^>]*>#Known<\/a>/);
-    assert.match(html, /<span[^>]*>#Pending<\/span>/);
-    assert.match(html, /href="\/tags\/legacy\/"[^>]*>#Legacy<\/a>/);
+    assert.doesNotMatch(html, /#(?:Pending|Legacy)|\/tags\//);
     await writeFile(join(root,'content/lexicon/later.md'), '---\ntitle: Pending\n---\nLater definition');
     await writeFile(join(root,'content/lexicon/from-tag.md'), '---\ntitle: legacy\n---\nCreated later from the lexicon page');
     execFileSync(hugo,['--source',root,'--quiet']);
@@ -40,11 +48,7 @@ test('a tag matching another name of an entry links to it, and so does a related
   const root = await mkdtemp(join(tmpdir(), 'publication-term-alias-'));
   try {
     for (const path of ['layouts/_default','layouts/partials','content/posts','content/lexicon']) await mkdir(join(root,path), {recursive:true});
-    for (const partial of ['publication-term-chip.html','publication-term-articles.html']) {
-      await copyFile(fileURLToPath(new URL(`../layouts/partials/${partial}`, import.meta.url)), join(root,`layouts/partials/${partial}`));
-    }
-    await writeFile(join(root,'hugo.toml'), 'baseURL="https://archive.example.com/"\n');
-    await writeFile(join(root,'layouts/_default/single.html'), '{{ $page := . }}{{ range .Params.tags }}{{ partial "publication-term-chip.html" (dict "page" $page "name" .) }}{{ end }}{{ partial "publication-term-articles.html" . }}');
+    await installTermTemplates(root);
     await writeFile(join(root,'content/posts/article.md'), '---\ntitle: Article\ntags: ["33F", "三争三反"]\n---\nBody');
     await writeFile(join(root,'content/lexicon/rule.md'), '---\ntitle: 三争三反\naliases: ["33F", "争反准则"]\n---\nDefinition');
     execFileSync(hugo,['--source',root,'--quiet']);

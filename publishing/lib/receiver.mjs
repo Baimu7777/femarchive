@@ -640,7 +640,7 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         const file = await repository.read(managedPath(id, section), await getHead());
         if (!file) fail(404);
         const document = readDocument(file.bytes);
-        const fields = importedIn(id, section) ? legacyPostFields(document, section) ?? articleFields(document, section) : articleFields(document, section);
+        const fields = importedIn(id, section) ? legacyPostFields(document, section, importedPosts[id], file.revision, repository.publicOrigin) ?? articleFields(document, section) : articleFields(document, section);
         return response({ articleId: id, revision: file.revision, url: articleURL(repository.publicOrigin, id, document.metadata, section), ...fields });
       }
       const key = request.headers.get('idempotency-key'); if (!uuid(key)) fail();

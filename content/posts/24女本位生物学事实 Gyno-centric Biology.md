@@ -10,9 +10,7 @@ author: "Hyde Isolde Hildegarde"
 categories:
   - "理论分野"
 tags:
-  - "基因"
   - 女本位
-  - 生育
 related_reading:
   - ""
 original_url: ""

@@ -8,8 +8,6 @@ comments: true
 author: "Carol Hanisch"
 categories:
   - "理论分野"
-tags:
-  - "herstory"
 related_reading:
   - "posts/261023"
   - "posts/261026"

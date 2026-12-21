@@ -8,8 +8,6 @@ comments: true
 author: "豆瓣-𝖒𝖔𝖒𝖔"
 categories:
   - "理论分野"
-tags:
-  - "反性缘"
 related_reading:
   - "posts/261007"
 original_url: "2025年9月24日发布于动画番剧组，原贴标题“反v缘一词使性缘的有害性隐身了”"

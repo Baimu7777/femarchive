@@ -1,4 +1,4 @@
-import { updateAnonymousAvatars } from './comment-avatars.js';
+import { updateAnonymousAvatars } from './comment-avatars.js?v=guest-1';
 import {attachmentCloud, IMAGE_CDN} from './comment-image-path.js';
 import {draftHint, LENGTH_HINT} from './comment-limits.js';
 
@@ -82,13 +82,12 @@ function monitorAttachments(root) {
   return () => root.removeEventListener('error', onError, true);
 }
 
-export function mountCommentControls(root, loginEntry) {
+export function mountCommentControls(root) {
       const stopMonitoring = monitorAttachments(root);
       const onInput = event => {
         if (event.target.matches?.('textarea.wl-editor')) showCommentGuide(event.target);
       };
       root.addEventListener('input', onInput);
-      let originalLogin;
       const simplifyControls = () => {
         const form = root.querySelector('.wl-comment');
         if (form?.parentElement && !form.parentElement.classList.contains('archive-comment-flow')) {
@@ -115,15 +114,9 @@ export function mountCommentControls(root, loginEntry) {
         for (const button of root.querySelectorAll('button')) {
           const label = button.getAttribute('title') || button.getAttribute('aria-label') || button.textContent.trim();
           if (label === '预览' || label === 'Preview') button.setAttribute('data-comment-hidden', '');
-          if (label === '登录' || label === 'Login') {
-            originalLogin = button;
-            button.setAttribute('data-comment-hidden', '');
-          }
         }
         for (const link of root.querySelectorAll('a[title="Markdown Guide"]')) link.setAttribute('data-comment-hidden', '');
-        if (loginEntry) loginEntry.hidden = !originalLogin || !root.contains(originalLogin);
       };
-      loginEntry?.addEventListener('click', () => originalLogin?.click());
       const observer = new MutationObserver(simplifyControls);
       observer.observe(root, { childList: true, subtree: true, characterData: true });
       simplifyControls();

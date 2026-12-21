@@ -12,7 +12,17 @@
         </div>
 
         <div class="term-grid">
-          {{ range .Data.Terms.Alphabetical }}
+          {{ $terms := .Data.Terms.Alphabetical }}
+          {{ if eq $plural "tags" }}
+            {{ $linked := slice }}
+            {{ range $terms }}
+              {{ if partialCached "publication-term-url.html" .Page.Title .Page.Title }}
+                {{ $linked = $linked | append . }}
+              {{ end }}
+            {{ end }}
+            {{ $terms = $linked }}
+          {{ end }}
+          {{ range $terms }}
             <a class="term-card" href="{{ .Page.RelPermalink }}">
               <div class="term-card__head">
                 <h2 class="term-card__title">{{ .Page.Title }}</h2>

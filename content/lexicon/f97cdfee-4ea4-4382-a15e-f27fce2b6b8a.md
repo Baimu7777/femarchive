@@ -3,7 +3,7 @@ related_terms: []
 aliases: ["米兔","中国米兔运动"]
 event: true
 license: "该作品版权归原作者所有。"
-author: "豆瓣-女议组"
+author: "全女共议组"
 title: "中国 #MeToo 运动"
 date: '2026-10-25T05:59:59.142Z'
 initial: "Z"

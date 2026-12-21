@@ -395,8 +395,7 @@
 }
 
 :is(.reading-edition, .reading-interior) .lexicon-event { color: #2f6b52; }
-.reading-interior .lexicon-talk { color: var(--gazette-muted); }
-.publication-lexicon-columns .lexicon-mark { vertical-align: middle; }
+:is(.reading-edition, .reading-interior) .lexicon-talk { color: var(--gazette-muted); }
 
 .reading-interior .article-content .code-block__copy {
   border-radius: 0;
@@ -481,7 +480,7 @@
 
 :is(.reading-edition, .reading-interior) :is(
   .report-form button, .report-list__expand, [data-report-more],
-  .archive-notice-dialog button, .search-more, .comment-panel__login,
+  .archive-notice-dialog button, .search-more,
   .scope-pill, .join-quick-links a, .posts-category-entry,
   .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .lexicon-index-toggle
 ) {
@@ -494,7 +493,7 @@
 
 :is(.reading-edition, .reading-interior) :is(
   .report-form button, .report-list__expand, [data-report-more], .archive-notice-dialog button,
-  .search-more, .comment-panel__login, .scope-pill, .join-quick-links a, .posts-category-entry,
+  .search-more, .scope-pill, .join-quick-links a, .posts-category-entry,
   .lexicon-close, .lexicon-letters button, .lexicon-polarity button, .lexicon-index-toggle
 ):hover,
 :is(.reading-edition, .reading-interior) :is(
@@ -800,7 +799,10 @@
   color: var(--text-main);
   font-size: 1rem;
 }
-.footer-friends a { text-underline-offset: .2em; }
+.footer-friends a {
+  color: var(--gazette-action);
+  text-underline-offset: .2em;
+}
 .footer-friends__links {
   display: flex;
   flex-wrap: wrap;
@@ -1109,20 +1111,6 @@
 .publication-catalog--posts .publication-excerpt {
   margin-block-start: 4px;
 }
-.publication-lexicon-concepts,
-.publication-lexicon-events { margin-block: 10px 20px; }
-.publication-lexicon-concepts dl {
-  display: grid;
-  gap: 12px 20px;
-  margin: 8px 0 0;
-}
-.publication-lexicon-concepts dl > div { border-top: 1px solid var(--gazette-rule); padding-top: 8px; }
-.publication-lexicon-concepts dd { margin: 0; }
-.publication-lexicon-concepts dt,
-.publication-lexicon-events h4 { font: 650 1.125rem/1.4 var(--headline); }
-.publication-lexicon-events h4 { margin: 0; }
-.publication-lexicon-events ul { margin-top: 8px; border-inline-start: 1px solid var(--gazette-rule); }
-.publication-lexicon-events li { padding: 7px 0 7px 14px; }
 .publication-news-date,
 .publication-life-years { color: var(--gazette-action); font-size: .9375rem; margin: 2px 0; }
 
@@ -1451,58 +1439,74 @@
   padding-block: 4px;
 }
 
-.publication-lexicon-columns > section {
-  min-width: 0;
-  margin-block: 8px 0;
-}
-
 .publication-lexicon-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: clamp(12px, 4vw, 48px);
   overflow-wrap: anywhere;
 }
-
-/* 两组词条使用相同的列表节奏，窄屏也保留两栏。 */
-.publication-lexicon-columns :is(dl, ul) {
-  display: block;
+.publication-lexicon-columns > section {
+  min-width: 0;
   margin-block: 8px 0;
-  border: 0;
 }
-
+.publication-lexicon-columns :is(dl, ul) {
+  margin-block: 8px 0;
+  gap: 0;
+}
 .publication-lexicon-columns :is(dl > div, ul > li) {
-  padding: 8px 0;
+  padding-block: 8px;
   border-top: 1px solid var(--gazette-rule);
 }
-
 .publication-lexicon-columns :is(dt, h4) {
-  line-height: 1.4;
+  margin: 0;
+  font: 650 1.125rem/1.4 var(--headline);
+  text-wrap: balance;
 }
-
-.publication-lexicon-columns :is(.lexicon-mark, .lexicon-event) {
+.publication-lexicon-columns dd { margin: 0; }
+.publication-lexicon-marks {
+  display: inline-flex;
+  align-items: center;
   vertical-align: middle;
 }
-
+.publication-lexicon-marks > :not([hidden]) { margin-inline-start: .22rem; }
 .publication-lexicon-columns .publication-meta {
-  margin: 3px 0 0;
+  display: inline-block;
+  margin: 0;
+  max-width: 100%;
+  font: 400 .875rem/1.4 var(--publication-body-font);
 }
+.publication-lexicon-columns .publication-excerpt { margin-block-start: 4px; }
 
-.publication-lexicon-columns .publication-excerpt {
-  margin-block-start: 4px;
-}
-
-/* 两栏共用行高，第三条和栏目底端对齐。 */
+/* 两栏共用栏目标题行，每对词条的标题和释义也各自共用一行。 */
 @supports (grid-template-rows: subgrid) {
-  .publication-lexicon-columns > section {
+  .publication-lexicon-columns {
+    grid-template-rows: auto repeat(var(--lexicon-count, 3), auto auto);
+  }
+  .publication-lexicon-columns > section,
+  .publication-lexicon-columns :is(dl, ul),
+  .publication-lexicon-columns :is(dl > div, ul > li):not([hidden]) {
     display: grid;
-    grid-row: span 4;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: subgrid;
   }
-
-  .publication-lexicon-columns :is(dl, ul) {
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
+  .publication-lexicon-columns > section { grid-row: 1 / -1; }
+  .publication-lexicon-columns :is(dl, ul) { grid-row: 2 / -1; }
+  .publication-lexicon-columns :is(dl > div, ul > li) { grid-row: span 2; }
+}
+/* 没有 subgrid 时，按列依次填入同一网格。 */
+@supports not (grid-template-rows: subgrid) {
+  .publication-lexicon-columns { grid-auto-flow: row dense; }
+  .publication-lexicon-columns > section,
+  .publication-lexicon-columns :is(dl, ul),
+  .publication-lexicon-columns :is(dl > div, ul > li):not([hidden]) {
+    display: contents;
+  }
+  .publication-lexicon-concepts :is(h3, dt, dd) { grid-column: 1; }
+  .publication-lexicon-events :is(h3, h4, .publication-excerpt) { grid-column: 2; }
+  .publication-lexicon-columns :is(dt, h4) {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--gazette-rule);
   }
 }
 

@@ -1,4 +1,4 @@
-import {updatePublicState,safeNoticeURL,sessionWanted,wantSession} from './notification-state.js?v=3';
+import {updatePublicState,safeNoticeURL,sessionWanted,wantSession} from './notification-state.js?v=4';
 const dialog=document.querySelector('[data-notice-dialog]');
 if(dialog){
  const list=dialog.querySelector('[data-notice-list]'),status=dialog.querySelector('[data-notice-status]'),unread=dialog.querySelector('[data-notice-unread]'),all=dialog.querySelector('[data-notice-read-all]'),more=dialog.querySelector('[data-notice-more]');

@@ -9,5 +9,5 @@
       <a hidden href="{{ .page.RelPermalink }}" data-update-path="{{ .page.RelPermalink }}" data-update-version="{{ .page.Lastmod.Unix }}" title="正文更新于 {{ .page.Lastmod.Format "2006.01.02" }}">正文更新</a>
     {{ end }}
   {{ end }}
-  <span class="card-comment-count" aria-label="评论数"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/></svg><span class="waline-comment-count" data-path="{{ .page.Params.comment_path | default .page.RelPermalink }}" data-article-url="{{ .page.RelPermalink }}">0</span></span>
+  {{ partial "publication-home-comment-count.html" .page }}
 </p>

@@ -98,14 +98,21 @@ test('a reply outside the configured list still cannot disclose an unknown site 
  assert.match(body.data.data[1].comment,/example\.org/);
  assert.doesNotMatch(JSON.stringify(body),/unlisted/);
 });
-test('normal authenticated edits reach only the fixed comment origin and do not bind a new response',async()=>{
+test('retired account operations cannot edit comments or forward credentials, while likes stay available',async()=>{
  const {send,calls}=fixture();
- const result=await send({url:path,comment:'修正内容'},'?operation=comment-edit&id=17','PUT');
+ for(const op of ['login','login-status','logout','comment-edit','comment-delete']){
+  const rejected=await send({url:path,comment:'修正内容'},'?operation='+op+'&id=17',op==='login'?'POST':'PUT');
+  assert.equal(rejected.status,400);
+ }
+ const like='?operation=comment-like&id=17';
+ assert.equal((await send({comment:'编辑',like:true},like,'PUT')).status,400);
+ const result=await send({like:true},like,'PUT');
  assert.equal(result.status,200);
  assert.equal(calls.length,1);
  assert.equal(calls[0].url,'https://comments.example/api/comment/17?lang=zh-CN');
  assert.equal(calls[0].options.method,'PUT');
- assert.equal(calls[0].options.headers.authorization,'Bearer test-key');
+ assert.equal(calls[0].options.headers.authorization,undefined);
+ assert.deepEqual(JSON.parse(calls[0].options.body),{like:true});
 });
 test('the public reader can never be pointed at an unrelated destination',async()=>{
  const {send,calls}=fixture({data:[]});
@@ -136,4 +143,18 @@ test('reading public comments stays filtered and independent of private inbox st
  await community(req,res);
  assert.equal(res.statusCode,503);
  assert.equal(upstream.mock.callCount(),1);
+});
+
+test('successful replies and likes do not return legacy nicknames or restricted links',async()=>{
+ const alias='匿名·0123456789ab';
+ const {send}=fixture({objectId:17,pid:9,nick:alias,reply_user:{nick:alias},comment:'https://protected.invalid/',children:[{objectId:18,nick:alias}]});
+ for(const [body,query,method] of [[{url:path,pid:9,comment:'回复'},'','POST'],[{like:true},'?operation=comment-like&id=17','PUT']]){
+  const response=await send(body,query,method);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.doesNotMatch(JSON.stringify(result),/0123456789ab|protected\.invalid/);
+  assert.equal(result.data.reply_user.nick,'匿名用户');
+  assert.equal(result.data.nick,'匿名用户');
+  assert.equal(result.data.objectId,17);
+ }
 });

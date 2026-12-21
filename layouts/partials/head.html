@@ -1,4 +1,26 @@
 <meta charset="utf-8">
+{{ if site.Params.comments.enable }}
+<script>
+  // Do not reuse an old account or its profile in an anonymous comment.
+  try {
+    const old = localStorage.getItem('WALINE_USER');
+    if (old && old !== '{}') {
+      localStorage.removeItem('WALINE_USER');
+      const account = JSON.parse(old);
+      const meta = JSON.parse(localStorage.getItem('WALINE_USER_META') || '{}');
+      if (account?.token && (meta?.nick === account.display_name || meta?.mail)) {
+        localStorage.removeItem('WALINE_USER_META');
+      }
+    }
+  } catch {}
+  // Discard old mobile login returns before any page resources are requested.
+  if (new URLSearchParams(location.search).has('token')) {
+    const clean = new URL(location.href);
+    clean.searchParams.delete('token');
+    history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash);
+  }
+</script>
+{{ end }}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{ if or (eq .Section "lexicon") (eq .Kind "404") }}<meta name="robots" content="noindex, nofollow">{{ end }}
 <link rel="stylesheet" href="{{ "/css/notifications.css" | relURL }}?v={{ readFile "static/css/notifications.css" | md5 }}">

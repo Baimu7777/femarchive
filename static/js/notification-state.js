@@ -4,7 +4,7 @@
 export const SESSION_FLAG='archive-notice-session';
 export function sessionWanted(storage){try{return storage.getItem(SESSION_FLAG)==='1';}catch{return false;}}
 export function wantSession(storage){try{storage.setItem(SESSION_FLAG,'1');}catch{}}
-export function safeNoticeURL(value){if(typeof value!=='string'||value.startsWith('//')||value.includes('..')||value.length>500)return null;if(/^\/group-affairs\/[a-zA-Z0-9-]+\/(?:#comments)?$/u.test(value))return value;return /^\/(?:posts\/|news\/|figures\/|lexicon\/|#feedback|#report-)/.test(value)?value:null;}
+export function safeNoticeURL(value){if(typeof value!=='string'||value.startsWith('//')||value.includes('..')||value.length>500)return null;if(value==='/submission-guidelines/'||value==='/submission-guidelines/#comments')return value;if(/^\/group-affairs\/[a-zA-Z0-9-]+\/(?:#comments)?$/u.test(value))return value;return /^\/(?:posts\/|news\/|figures\/|lexicon\/|#feedback|#report-)/.test(value)?value:null;}
 const KINDS=['posts','news','lexicon','figures'];
 export function updatePublicState(previous,items,now=Date.now()){
  // Reconcile only against a complete, valid catalog. Never purge on an error page.

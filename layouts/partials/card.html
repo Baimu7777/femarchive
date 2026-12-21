@@ -1,7 +1,7 @@
 {{- $page := .page -}}
 {{- $news := .news | default false -}}
 {{- $categories := default (slice) $page.Params.categories -}}
-{{- $tags := default (slice) $page.Params.tags -}}
+{{- $tags := partial "publication-tags.html" $page -}}
 {{- $authorRaw := $page.Params.author | default site.Params.author.name | default "" -}}
 {{- $authorText := replaceRE `^\[([^\]]+)\]\(([^)]+)\)$` `$1` $authorRaw -}}
 <article class="archive-card{{ with .class }} {{ . }}{{ end }}" data-filter-item{{ if not .compact }} data-filter-text="{{ printf "%s %s %s %s %s" $page.Title ($page.Description | default "") (delimit $categories " ") (delimit $tags " ") (partial "preview-text.html" (dict "page" $page "limit" 10000)) | plainify | htmlEscape }}"{{ end }}>

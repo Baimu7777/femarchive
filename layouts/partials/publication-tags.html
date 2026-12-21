@@ -1,0 +1,7 @@
+{{- $tags := slice -}}
+{{- range .Params.tags -}}
+  {{- if partialCached "publication-term-url.html" . . -}}
+    {{- $tags = $tags | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- return $tags -}}

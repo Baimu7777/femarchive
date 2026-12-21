@@ -25,6 +25,14 @@ The receipt bucket holds immutable deduplication records, not article bodies or 
 
 Use independent credentials and targets for staging. An accepted publication means the Git branch was updated; it does not prove the resulting Vercel deployment is ready. Verify the exact deployment and final URL before treating it as live.
 
+### Incremental privacy check
+
+The final step in `build.sh` checks the generated `public/` directory, including feeds, images and fonts. Every build validates paths, reads the final files and enforces the size limits. It skips the expensive decoding only when the path and bytes match a clean record under the same rules. The build log reports `scanned`, `reused` and whether the new record was `saved`.
+
+The deployment uses [Vercel's build cache](https://vercel.com/docs/deployments/troubleshoot-a-build#what-is-cached) at `.vercel/cache/publication-audit.json`, outside the published directory. This file contains digests, expanded byte counts and an authentication tag. The build derives a purpose-specific signing key in memory from the existing server-side `WEBSITE_PUBLISHING_TOKEN`. Never commit this cache, pass the credential on the command line or expose it to a browser.
+
+A missing credential or unavailable cache falls back to full scanning. A cold build, invalid record, changed key, changed privacy policy or updated decoder also causes a full scan. Only a complete, nonempty scan with no findings may replace the record. To force a full read-only check, run `node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts` without `--incremental`. Manual file and Git audits do not use this cache.
+
 ## Unlisted lexicon
 
 `/lexicon/` remains directly accessible but has no home/navigation entry. Its local page collection, HTML-only section output and disabled sitemap prevent listing in global collections. Pages carry noindex/nofollow. This is discoverability control, not authentication. Keep private material out of this public section.

@@ -67,4 +67,4 @@ hugo --gc --cleanDestinationDir --baseURL "${WEBSITE_PUBLIC_ORIGIN:-https://${VE
 node scripts/optimize-deployment.mjs public
 
 # Check the final bytes, including generated feeds and static files.
-node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts
+node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts --incremental
