@@ -347,7 +347,7 @@ export const existingPosts = {
   },
   "1ac5d0b7-46a2-407b-915b-cf9939f9211c": {
     "path": "content/posts/35字词整理.md",
-    "revision": "df86c0f9cc5958fdd62a096c889fb51fab635ef8",
+    "revision": "dc05c84180bf05655dc710555c99811ae86a7251",
     "title": "字词整理",
     "section": "posts",
     "slug": "261035"

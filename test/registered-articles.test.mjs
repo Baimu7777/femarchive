@@ -71,8 +71,10 @@ test('every registered manuscript opens on first association without rewriting t
   assert.match(words,/回复内容已删除/);
   assert.match(words,/妙——玅/);
   assert.match(words,/关于“妥”/);
+  assert.match(words,/<h3>讨论区<\/h3>/);
+  assert.equal((words.slice(words.indexOf("<h3>讨论区</h3>")).match(/<img /g) ?? []).length,3);
   assert.doesNotMatch(words,/\{#|<section|class="mycard/);
-  for (const [slug,count] of Object.entries({261003:2,261009:1,261029:1,261035:22})) {
+  for (const [slug,count] of Object.entries({261003:2,261009:1,261029:1,261035:25})) {
     assert.equal((html[slug].match(/<img /g) ?? []).length,count,slug);
   }
 });
