@@ -19,7 +19,7 @@ test('each reviewed article still matches the Git version accepted on first asso
   assert.deepEqual(posts.filter(p => file(p.path).revision !== p.revision).map(p => p.slug), []);
 });
 
-test('first association accepts the reviewed file but refuses an intervening change', async () => {
+test('reading a reviewed file does not register it or approve a later change', async () => {
   const [id, post] = Object.entries(existingPosts).find(([,p]) => p.slug === '261052');
   const saved = [];
   const repository = {publicOrigin:libraryOrigin, readHead:async()=>'a'.repeat(40), read:async path=>file(path)};
@@ -27,12 +27,12 @@ test('first association accepts the reviewed file but refuses an intervening cha
   const receiver = createReceiver({token,catalog,repository,receipts,importedPosts:existingPosts});
   const read = () => receiver(request('article&section=posts&articleId=' + id));
   assert.equal((await read()).status, 200);
-  assert.deepEqual(saved,[post.path]);
+  assert.deepEqual(saved,[]);
   repository.read = async path => ({...file(path),revision:'b'.repeat(40)});
   const changed = await read();
   assert.equal(changed.status,409);
   assert.equal((await changed.json()).reason,'IMPORTED_POST_CHANGED');
-  assert.equal(saved.length,1);
+  assert.deepEqual(saved,[]);
 });
 
 test('every registered manuscript opens on first association without rewriting the source', async () => {

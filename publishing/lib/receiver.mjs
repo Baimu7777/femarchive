@@ -125,6 +125,23 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
     if (record.path !== managedPath(id, section)) fail(503);
     return record;
   }
+  // A reviewed Git blob is already authorized for reading at this exact
+  // path and revision. A GET must not adopt it for future writes or depend
+  // on receipt storage. Later versions require an existing publication.
+  async function readArticleFile(id, section, getHead) {
+    if (!importedIn(id, section)) {
+      await managed(id, section, getHead);
+      return repository.read(managedPath(id, section), await getHead());
+    }
+    const post = importedPosts[id];
+    const file = await repository.read(post.path, await getHead());
+    if (file?.revision !== post.revision) {
+      const record = await receipts.getArticle(id);
+      if (!record) fail(409, 'IMPORTED_POST_CHANGED');
+      if (record.path !== post.path) fail(503);
+    }
+    return file;
+  }
   async function assetsFor(value) {
     const selected = [];
     for (const receipt of value.assets) {
@@ -636,8 +653,8 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
         return response({ categories: [...catalog.categories], sharedTags });
       }
       if (operation === 'article') {
-        const id = params.get('articleId'), section = params.get('section') ?? 'lexicon'; if (!uuid(id) || !SECTIONS.includes(section)) fail(); await managed(id, section, getHead);
-        const file = await repository.read(managedPath(id, section), await getHead());
+        const id = params.get('articleId'), section = params.get('section') ?? 'lexicon'; if (!uuid(id) || !SECTIONS.includes(section)) fail();
+        const file = await readArticleFile(id, section, getHead);
         if (!file) fail(404);
         const document = readDocument(file.bytes);
         const fields = importedIn(id, section) ? legacyPostFields(document, section, importedPosts[id], file.revision, repository.publicOrigin) ?? articleFields(document, section) : articleFields(document, section);

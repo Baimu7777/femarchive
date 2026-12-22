@@ -9,11 +9,11 @@ import { token, catalog, fixture, request, memoryObjects, gitService } from './h
 const id = '1ac5d0b7-46a2-407b-915b-cf9939f9211c';
 const path = 'content/posts/35字词整理.md';
 const source = '---\ntitle: "字词整理"\nslug: "261035"\nauthor: "文库作者"\ncategories: ["语言回声"]\ntags: []\n---\n\n## 字词整理\n\n<section class="language-discussion-group language-discussion-group--warm" aria-labelledby="words">\n\n### 字义讨论 {#words}\n\n{{< card >}}\n保留已经整理的说明。\n{{< /card >}}\n\n</section>\n';
-function setup() {
+function setup(receipts = createReceipts(memoryObjects())) {
   const remote = gitService({ slugs: true }); remote.edit(path, source);
   const importedPosts = { [id]: { path, title: '字词整理', revision: remote.files().get(path).sha } };
   const repository = createGitHubRepository({ token: 'test', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: [path], fetch: remote.fetch });
-  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts: createReceipts(memoryObjects()), catalog, importedPosts });
+  const receive = createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog, importedPosts });
   return { remote, receive };
 }
 test('lists and resumes only the approved original website article, preserving its URL and design', async () => {
@@ -44,4 +44,29 @@ test('Git adapter never grants neighboring legacy files or browser supplied path
   const snapshot = await repository.snapshot();
   await assert.rejects(repository.read('content/posts/other.md', snapshot.head));
   assert.throws(() => createGitHubRepository({ token: 'test', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: ['content/posts/../config.md'] }));
+});
+
+test('a reviewed Git version opens without receipt storage, but a change or write still needs it', async () => {
+  const unavailable = async () => { throw new Error('receipt storage unavailable'); };
+  const {remote, receive} = setup(createReceipts({get: unavailable, putIfAbsent: unavailable}));
+  const read = () => receive(request(`article&articleId=${id}&section=posts`));
+  const response = await read();
+  assert.equal(response.status, 200);
+  const article = await response.json();
+  assert.equal(article.revision, remote.files().get(path).sha);
+  assert.match(article.html, /保留已经整理的说明/);
+  const update = await receive(request('publish', { ...fixture(), section: 'posts', presentation: 'article',
+    title: '字词整理续编', html: article.html, comments: [], categories: [], articleId: id, expectedRevision: article.revision }));
+  assert.equal(update.status, 503);
+  assert.equal(remote.text(path), source);
+  remote.edit(path, source + '\n未经审核的改动。\n');
+  assert.equal((await read()).status, 503);
+});
+
+test('reading a registered original cannot grant permission to read later unregistered edits', async () => {
+  const {remote, receive} = setup();
+  const read = () => receive(request(`article&articleId=${id}&section=posts`));
+  assert.equal((await read()).status, 200);
+  remote.edit(path, source + '\n另一版正文。\n');
+  assert.equal((await read()).status, 409);
 });
