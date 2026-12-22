@@ -8,9 +8,13 @@
   const results = document.getElementById('searchResults');
   const empty = document.getElementById('searchEmpty');
   const more = document.getElementById('searchMore');
+  const retry = document.getElementById('searchRetry');
   const scopeSections = new Set(['posts','lexicon','news','figures']);
   let found = [];
   let shown = 0;
+  const browse = window.libraryBrowse;
+  let pendingRestore = browse?.saved.search;
+  browse?.register('search', () => pendingRestore ?? {shown});
   let searchVersion = 0;
   const scopeButtons = Array.from(document.querySelectorAll('[data-search-scope]'));
   const indexUrl = page.dataset.indexUrl || '/index.json';
@@ -21,15 +25,14 @@
   // The index is read once per visit, not again for every search.
   let indexPromise = null;
   const loadIndex = () => {
-    indexPromise ||= fetch(indexUrl).then((response) => {
+    indexPromise ||= fetch(indexUrl, { signal: AbortSignal.timeout(15000) }).then(async (response) => {
       if (!response.ok) throw new Error(`Search index request failed: ${response.status}`);
-      return response.json();
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('Invalid search index');
+      return data;
     });
     indexPromise.catch(() => { indexPromise = null; });
     return indexPromise;
-  };
-  const showFailure = () => {
-    meta.textContent = '搜索暂时无法使用，请检查网络后刷新页面再试。';
   };
   input.value = params.get('q') || '';
 
@@ -81,13 +84,7 @@
     return `<div class="archive-chip-row archive-chip-row--bottom">${tags}</div>`;
   };
 
-  const renderCard = (item, words) => {
-    const body = item.content || '';
-    const lower = body.toLowerCase();
-    const match = words.map(word => lower.indexOf(word)).filter(index => index >= 0).sort((a,b) => a-b)[0];
-    const start = match == null ? 0 : Math.max(0, match - 26);
-    const summary = match == null ? (item.description || item.summary || body).slice(0, 130)
-      : (start ? '…' : '') + body.slice(start, start + 130) + (start + 130 < body.length ? '…' : '');
+  const renderCard = (item) => {
     const discussed = scopeSections.has(item.section);
     const threadPath = item.commentPath || item.url;
     const author = item.author || item.type || '';
@@ -103,7 +100,7 @@
             </div>
           </div>
           <h3 class="archive-card__title">${escapeHtml(item.title)}</h3>
-          <p class="archive-card__summary">${escapeHtml(summary)}</p>
+          <p class="archive-card__summary">${search.excerpt(item)}</p>
           <div class="archive-card__foot">
             <div class="archive-card__foot-left">
               ${buildTagRow(item)}
@@ -126,15 +123,15 @@
     });
   };
 
-  const appendCards = () => {
-    const next = found.slice(shown, shown + 20);
-    results.insertAdjacentHTML('beforeend', next.map(item => renderCard(item, lastWords)).join(''));
+  const appendCards = (limit = 20) => {
+    const next = found.slice(shown, shown + limit);
+    results.insertAdjacentHTML('beforeend', next.map(renderCard).join(''));
     shown += next.length;
     more.hidden = shown >= found.length;
     window.refreshWalineCommentCounts?.(results);
     window.refreshWalinePageviewCounts?.(results);
   };
-  let lastWords = [];
+  let search;
 
   const runSearch = async () => {
     const version = ++searchVersion;
@@ -143,8 +140,9 @@
     const next = new URLSearchParams();
     if (keyword) next.set('q', keyword);
     if (scope !== 'all') next.set('scope', scope);
-    window.history.replaceState({}, '', window.location.pathname + (next.size ? '?' + next : ''));
+    window.history.replaceState(window.history.state, '', window.location.pathname + (next.size ? '?' + next : ''));
 
+    retry.hidden = true;
     results.replaceChildren();
     empty.hidden = true;
     more.hidden = true;
@@ -153,40 +151,47 @@
       return;
     }
 
-    const words = keyword.normalize('NFKC').toLowerCase().split(/\s+/u);
+    shown = 0;
     meta.textContent = '正在搜索…';
-    let data;
+    let data, tools;
     try {
-      data = await loadIndex();
-    } catch {
-      if (version === searchVersion) showFailure();
+      [data, tools] = await Promise.all([loadIndex(), window.loadLibrarySearch()]);
+    } catch (error) {
+      if (version !== searchVersion) return;
+      meta.textContent = error.name === 'SearchToolsError'
+        ? '暂时无法加载搜索功能。' : '暂时无法读取搜索数据。';
+      retry.hidden = false;
       return;
     }
     if (version !== searchVersion) return;
 
     const matchesScope = item => scope === 'all' || (scope === 'other' ? !scopeSections.has(item.section) : item.section === scope);
-    found = data.filter(item => {
-      if (!matchesScope(item)) return false;
-      const haystack = [item.title, item.description, item.summary, item.content, item.author,
-        ...(item.aliases || []), ...categoriesFor(item), ...(item.tags || [])]
-        .join(' ').normalize('NFKC').toLowerCase();
-      return words.every(word => haystack.includes(word));
-    });
-    shown = 0;
-    lastWords = words;
+    search = tools.createSearch(keyword);
+    found = search.rank(data.filter(matchesScope));
     empty.hidden = found.length > 0;
     meta.textContent = '找到 ' + found.length + ' 条结果。';
-    if (found.length) appendCards();
+    if (found.length) appendCards(Math.max(20, pendingRestore?.shown || 0));
+    if (pendingRestore) {
+      pendingRestore = null;
+      browse?.restore();
+    }
   };
-  more.addEventListener('click', appendCards);
+  more.addEventListener('click', () => appendCards());
+  retry.addEventListener('click', () => {
+    if (input.value.trim() !== new URLSearchParams(location.search).get('q')) pendingRestore = null;
+    if (pendingRestore) browse?.resumeRestore();
+    runSearch();
+  });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    pendingRestore = null;
     runSearch();
   });
 
   scopeButtons.forEach((button) => {
     button.addEventListener('click', () => {
+      pendingRestore = null;
       currentScope = button.dataset.searchScope;
       setScopeUI();
       runSearch();

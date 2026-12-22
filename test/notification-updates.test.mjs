@@ -12,3 +12,17 @@ test('a newly tracked kind starts from a baseline instead of announcing its whol
   s=updatePublicState(s,[item('1'),item('f1','figures'),item('f2','figures'),item('f3','figures')],3);
   assert.equal(s.items.length,1);assert.equal(s.items[0].message,'新人物');assert.equal(safeNoticeURL(s.items[0].href),'/figures/f3/');
 });
+
+test('a moved item refreshes the label even for a partially migrated notification',()=>{
+  const previous={known:['a','b'],items:['a','b'].map((id,i)=>({
+    id,kind:i?'lexicon':'figures',message:'新人物',time:50+i,read:!i,href:'/'+(i?'lexicon':'figures')+'/'+id+'/'
+  }))};
+  const entries=[item('a','lexicon'),item('b','lexicon')];
+  const revised=updatePublicState(previous,entries,120);
+  assert.equal(revised.items.length,2);
+  for(const old of previous.items){
+    const current=revised.items.find(x=>x.id===old.id);
+    assert.deepEqual(current,{...old,kind:'lexicon',message:'新词条',title:'合成更新',href:'/lexicon/'+old.id+'/'});
+  }
+  assert.deepEqual(updatePublicState(revised,entries,130).items,revised.items);
+});

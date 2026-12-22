@@ -21,8 +21,12 @@
     {{- if and site.Params.comments.enable (ne .Params.comments false) -}}
       {{- $thread = .Params.comment_path | default .RelPermalink -}}
     {{- end -}}
-    {{- $items = $items | append (dict "url" .RelPermalink "kind" $kind "title" .Title "groups" $groups
-      "aliases" (.Params.aliases | default slice) "date" (cond .Lastmod.IsZero "" (.Lastmod.Format "2006-01-02")) "thread" $thread ) -}}
+    {{- $entry := dict "url" .RelPermalink "kind" $kind "title" .Title "groups" $groups
+      "aliases" (.Params.aliases | default slice) "date" (cond .Lastmod.IsZero "" (.Lastmod.Format "2006-01-02")) "thread" $thread -}}
+    {{- with .Params.search_only_aliases -}}
+      {{- $entry = merge $entry (dict "displayAliases" (complement . $entry.aliases)) -}}
+    {{- end -}}
+    {{- $items = $items | append $entry -}}
   {{- end -}}
 {{- end -}}
 {{- range site.Data.allsis.items -}}

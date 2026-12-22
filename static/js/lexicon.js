@@ -16,7 +16,10 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
   if (!entries.length) return;
 
   var byUrl = Object.create(null);
-  entries.forEach(function (entry) { byUrl[entry.url] = entry; });
+  entries.forEach(function (entry) {
+    entry.commentPath = entry.commentPath || entry.url;
+    byUrl[entry.url] = entry;
+  });
   var titleNode = dialog.querySelector('[data-lexicon-title]');
   var markNode = dialog.querySelector('[data-lexicon-mark]');
   var contentNode = dialog.querySelector('[data-lexicon-content]');
@@ -39,7 +42,7 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
       html += '<span class="lexicon-mark ' + cls + '" title="' + label + '" aria-label="' + label + '">' + (positive ? '＋' : '－') + '</span>';
     }
     if (entry.event) html += EVENT_MARK;
-    html += commentMark(counts[entry.url]);
+    html += commentMark(counts[entry.commentPath]);
     return html;
   }
 
@@ -52,14 +55,14 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     });
   }
 
-  // Comments live on the entry's own path, so a card and the entry page share
+  // The catalog supplies the original discussion path, so moved entries keep
   // one thread. The client is fetched on first open and then just re-pointed.
   var walineHost = dialog.querySelector('[data-lexicon-waline]');
   var waline = null, walineLoading = false, commentPath = '';
   function showComments(entry) {
     if (!walineHost) return;
-    commentPath = entry.url;
-    if (waline) { try { waline.update({ path: entry.url }); } catch (e) { /* keep the card usable */ } return; }
+    commentPath = entry.commentPath;
+    if (waline) { try { waline.update({ path: commentPath }); } catch (e) { /* keep the card usable */ } return; }
     if (walineLoading) return;
     walineLoading = true;
     Promise.all([import('/js/comment-avatars.js?v=guest-1'), import(walineHost.getAttribute('data-comment-ui') || '/js/comment-ui.js')]).then(function (helpers) {
@@ -134,9 +137,24 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     note.appendChild(link);
     contentNode.appendChild(note);
   }
-  var shown = '';
+  var dialogBody = dialog.querySelector('.lexicon-dialog__body');
 
-  function render(entry) {
+  function rememberPosition() {
+    var frame = stack[stack.length - 1];
+    if (!dialog.open || !frame || contentNode.hasAttribute('aria-busy')) return;
+    frame.top = dialog.scrollTop;
+    frame.bodyTop = dialogBody.scrollTop;
+  }
+
+  // A slow image can increase the available scroll range after the first
+  // layout. Retry only for the same visit, until the reader takes control.
+  var restoring;
+  ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (name) {
+    dialog.addEventListener(name, function () { restoring = null; }, {passive: true});
+  });
+
+  function render(entry, frame) {
+    restoring = frame;
     var report = dialog.querySelector("[data-feedback-editor]");
     if(report){report.dataset.page=entry.url;report.dispatchEvent(new Event("feedback-page-change"));}
     titleNode.textContent = entry.title;
@@ -146,49 +164,52 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     // The other names this entry is written about under belong beside its
     // name, the same as on the entry's own page.
     if (aliasNode) {
-      var aliases = (entry.aliases || []).filter(function (name) { return name && String(name).trim(); });
+      var aliases = (entry.displayAliases || entry.aliases || []).filter(function (name) { return name && String(name).trim(); });
       aliasNode.textContent = aliases.length ? '又称：' + aliases.join('、') : '';
       aliasNode.hidden = !aliases.length;
     }
-    shown = entry.url;
+    var current = () => dialog.open && stack[stack.length - 1] === frame;
     contentNode.setAttribute('aria-busy', 'true');
     contentNode.innerHTML = '<p class="muted">正在读取词条…</p>';
     // Only the card still on screen is filled in: a slow answer for an entry
     // the reader has already left must not replace the one she is reading.
     loadBody(entry).then(function (html) {
-      if (shown !== entry.url) return;
+      if (!current()) return;
       showBody(entry, html);
-      toTopSoon();
-    }, function () { if (shown === entry.url) showBodyFailure(entry); });
+      // Restore after replacing the loading message. A late response for a
+      // different card must never move the one currently being read.
+      function restorePosition() {
+        if (!current() || restoring !== frame) return;
+        dialog.scrollTop = frame.top;
+        dialogBody.scrollTop = frame.bodyTop;
+      }
+      restorePosition();
+      if (frame.bodyTop || frame.top) {
+        requestAnimationFrame(restorePosition);
+        contentNode.querySelectorAll('img').forEach(function (image) {
+          if (image.complete) return;
+          image.addEventListener('load', restorePosition, {once: true});
+          image.addEventListener('error', restorePosition, {once: true});
+        });
+      }
+    }, function () { if (current()) showBodyFailure(entry); });
     backButton.hidden = stack.length < 2;
     showComments(entry);
-  }
-
-  // A card that is still closed cannot be scrolled: the browser restores the
-  // old offset when the dialog opens again, so the next entry would start
-  // where the previous one was left. Reset both the body and the dialog
-  // itself — an overflowing bar can leave the dialog its own offset — and do
-  // it again after layout, because images and the comment client arrive late.
-  var dialogBody = dialog.querySelector('.lexicon-dialog__body');
-  function toTop() {
-    if (dialogBody) dialogBody.scrollTop = 0;
-    dialog.scrollTop = 0;
-  }
-  function toTopSoon() {
-    toTop();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(toTop);
-    setTimeout(toTop, 0);
   }
 
   function open(url, push) {
     var entry = byUrl[url];
     if (!entry) return false;
-    if (push !== false) stack.push(url);
-    render(entry);
+    if (push !== false) {
+      if (!dialog.open) stack = [];
+      rememberPosition();
+      stack.push({url, top: 0, bodyTop: 0});
+    }
+    render(entry, stack[stack.length - 1]);
     if (!dialog.open) dialog.showModal();
-    toTop();
-    titleNode.focus();
-    toTopSoon();
+    titleNode.focus({preventScroll: true});
+    dialog.scrollTop = 0;
+    dialogBody.scrollTop = 0;
     return true;
   }
 
@@ -198,9 +219,18 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     if (open(link.getAttribute('data-lexicon-entry'))) event.preventDefault();
   });
-  backButton.addEventListener('click', function () { stack.pop(); open(stack[stack.length - 1], false); backButton.hidden = stack.length < 2; });
+  backButton.addEventListener('click', function () {
+    if (stack.length < 2) return;
+    stack.pop();
+    open(stack[stack.length - 1].url, false);
+  });
   closeButton.addEventListener('click', function () { dialog.close(); });
-  dialog.addEventListener('close', function () { stack = []; shown = ''; backButton.hidden = true; });
+  dialog.addEventListener('close', function () {
+    if (dialog.open) return;
+    restoring = null;
+    stack = [];
+    backButton.hidden = true;
+  });
   dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
 
   // Filters and paging. The directory is laid out in two columns, so a page
@@ -309,8 +339,12 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
   function turnTo(value) {
     page = value;
     apply(true);
-    var top = root.querySelector('.lexicon-letters') || root;
-    if (top.getBoundingClientRect().top < 0) top.scrollIntoView();
+    // The letter index is hidden on narrow screens. The count stays visible.
+    var summary = root.querySelector('.lexicon-summary') || root;
+    var header = document.querySelector('.publication-interior-nav');
+    var inset = Math.max(0, header?.getBoundingClientRect().bottom || 0) + 8;
+    var delta = summary.getBoundingClientRect().top - inset;
+    if (delta < 0) window.scrollBy({top: delta, behavior: 'instant'});
   }
 
   if (pager) {
@@ -344,13 +378,26 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     });
   }
 
-  function bind(selector, attribute, set) {
-    var buttons = Array.prototype.slice.call(root.querySelectorAll(selector + ' button'));
+  var browse = window.libraryBrowse;
+  var previous = browse?.saved.lexicon;
+  browse?.register('lexicon', function () {
+    rememberPosition();
+    return { letter, polarity, query: searchInput?.value, page,
+      expanded: indexPanel?.classList.contains('is-expanded'), stack: dialog.open ? stack : [] };
+  });
+
+  function bind(selector, attribute, set, initial) {
+    var buttons = Array.prototype.slice.call(root.querySelectorAll(selector + ' button[' + attribute + ']'));
+    if (initial && buttons.some(button => button.getAttribute(attribute) === initial)) set(initial);
+    function paint() {
+      buttons.forEach(button => button.setAttribute('aria-pressed', String(button.getAttribute(attribute) === set.current)));
+    }
+    paint();
     buttons.forEach(function (button) {
       button.addEventListener('click', function () {
         var value = button.getAttribute(attribute);
         set(set.current === value ? '' : value);
-        buttons.forEach(function (other) { other.setAttribute('aria-pressed', String(other.getAttribute(attribute) === (set.current || ''))); });
+        paint();
         apply();
       });
     });
@@ -362,15 +409,30 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
   };
   var setPolarity = function (value) { polarity = value; setPolarity.current = value; };
   setLetter.current = ''; setPolarity.current = '';
-  bind('.lexicon-letters', 'data-letter', setLetter);
-  bind('.lexicon-polarity', 'data-polarity', setPolarity);
-  apply();
+  bind('.lexicon-letters', 'data-letter', setLetter, previous?.letter);
+  bind('.lexicon-polarity', 'data-polarity', setPolarity, previous?.polarity);
+  if (previous?.expanded && indexToggle?.getAttribute('aria-expanded') === 'false') indexToggle.click();
+  if (previous?.query && searchInput) {
+    searchInput.value = previous.query;
+    query = searchInput.value.trim().toLowerCase();
+    if (searchClear) searchClear.hidden = false;
+  }
+  page = previous?.page || 1;
+  apply(true);
+  // Restore only local entries still present in this edition of the catalog.
+  if (Array.isArray(previous?.stack) && previous.stack.length && previous.stack.every(frame =>
+    typeof frame?.url === 'string' && byUrl[frame.url] &&
+    Number.isFinite(frame.top) && frame.top >= 0 && Number.isFinite(frame.bodyTop) && frame.bodyTop >= 0)) {
+    stack = previous.stack.map(({url, top, bodyTop}) => ({url, top, bodyTop}));
+    open(stack[stack.length - 1].url, false);
+  }
 
   // Comment counts come from the same Waline service the cards talk to, in one
   // request per batch of paths. The directory stays usable if it is offline.
   function paintCounts() {
     Array.prototype.slice.call(root.querySelectorAll('.lexicon-list a[data-lexicon-entry]')).forEach(function (link) {
-      var total = counts[link.getAttribute('data-lexicon-entry')];
+      var entry = byUrl[link.getAttribute('data-lexicon-entry')];
+      var total = entry && counts[entry.commentPath];
       paintCommentMark(link, total);
     });
   }
@@ -378,7 +440,7 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
   function loadCounts() {
     var server = walineHost && (walineHost.getAttribute('data-server') || '').replace(/\/+$/, '');
     if (!server) return;
-    var paths = entries.map(function (entry) { return entry.url; });
+    var paths = entries.map(function (entry) { return entry.commentPath; });
     var batches = [];
     for (var i = 0; i < paths.length; i += 40) batches.push(paths.slice(i, i + 40));
     Promise.all(batches.map(function (batch) {

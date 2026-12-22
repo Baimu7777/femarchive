@@ -276,6 +276,16 @@
   .reading-interior .publication-directory .archive-card__author:empty { display: none; }
 }
 .reading-interior .publication-directory .archive-card__summary { color: var(--gazette-muted); line-height: 1.65; }
+.reading-interior .posts-main .archive-card__summary {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+@media (max-width: 680px) {
+  .reading-interior .posts-main .archive-card__summary {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
 .reading-interior .publication-directory a:hover .archive-card__title { color: var(--gazette-action); }
 
 /* 词条保留按字母分组、立场筛选和释义弹窗。 */
@@ -871,7 +881,7 @@
 .reading-category p { color: var(--gazette-muted); }
 .reading-category ul { margin-block: .4rem 0; padding-inline-start: 1.25rem; }
 
-.publication-index-menu__links a {
+.publication-index-menu__links :is(a, button:not([hidden])) {
   display: flex;
   align-items: center;
   min-height: 42px;
@@ -1028,6 +1038,15 @@
   .publication-catalog--posts .publication-catalog-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .publication-catalog--posts .publication-catalog-list > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+/* 首页文章双栏排满三行，单栏只显示排序后的前五篇。 */
+@media (width < 681px) {
+  .publication-catalog--posts .publication-catalog-list > li:nth-child(n + 6) {
+    display: none;
+  }
 }
 
 /* 申报与下载并列，申报展开后仍使用整行宽度。 */
@@ -1140,7 +1159,10 @@
   font-weight: 700;
 }
 
-.publication-feeds { min-width: 0; }
+.publication-feeds {
+  min-width: 0;
+  margin-block-end: calc(18px - clamp(24px, 3.6vw, 48px));
+}
 .publication-feeds [role="tablist"] {
   display: flex;
   border-bottom: 1px solid var(--gazette-rule);
@@ -1191,10 +1213,13 @@
 /* 选读与相邻列表共用五行的空间。 */
 .publication-feeds [role="tabpanel"] {
   font: 400 clamp(1.0625rem, 1.4vw, 1.12rem)/1.5 var(--publication-body-font);
-  --feed-row-padding: max(8px, .5rem);
+  --feed-row-padding: max(6px, .375rem);
   --feed-height: calc(8px + 5 * (1.5em + 2 * var(--feed-row-padding)));
   min-height: var(--feed-height);
   display: flow-root;
+}
+@media (min-width: 801px) {
+  .publication-feeds [role="tabpanel"] { --feed-row-padding: max(3px, .2rem); }
 }
 .publication-feeds #publication-editors-panel {
   display: flex;
@@ -1207,12 +1232,16 @@
 }
 #publication-editors-list li { height: 100%; }
 #publication-editors-list li > a {
-  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
   padding-block: 4px 0;
   white-space: normal;
   text-decoration: none;
 }
 #publication-editors-list strong {
+  flex: none;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1224,11 +1253,25 @@
   font: 700 1.15em/1.35 var(--publication-song);
 }
 #publication-editors-list a:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+/* After wrapping the title, fill the remaining space with whole lines. */
+.publication-pick-summary {
+  container: pick-text / size;
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+}
 #publication-editors-list .publication-excerpt {
-  --publication-preview-lines: 4;
+  margin: 0;
+  --publication-preview-lines: 2;
   max-width: none;
   font: 400 1em/1.6 var(--publication-song);
   text-align: justify;
+}
+@container pick-text (min-height: 4.8em) {
+  #publication-editors-list .publication-excerpt { --publication-preview-lines: 3; }
+}
+@container pick-text (min-height: 6.4em) {
+  #publication-editors-list .publication-excerpt { --publication-preview-lines: 4; }
 }
 .publication-pick-controls {
   display: flex;
@@ -1287,11 +1330,43 @@
   content: "";
 }
 
+.reading-interior .archive-card__summary mark {
+  color: var(--gazette-action);
+  background: var(--gazette-tint);
+  font-weight: bold;
+}
+
 @media (max-width: 680px) {
   .publication-post-filters:not([hidden]) {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 2px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 .5rem;
+    margin: 0 0 8px;
+  }
+
+  .publication-post-filters button {
+    min-width: 0;
+    min-height: 38px;
+    padding: 0;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .publication-post-filters button[aria-pressed="true"]::after {
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+  }
+
+  .reading-interior [data-search-page] .search-scopes {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .reading-interior [data-search-page] .scope-pill {
+    min-width: 0;
+    padding-inline: 0;
   }
 }
 
@@ -1357,39 +1432,43 @@
   --notice-ink: var(--gazette-ink);
 }
 
-/* 沿用论坛页面跳转按钮的浅红渐变与圆角。 */
-:is(.reading-edition, .reading-interior) :is(.back-to-top) {
-  border: 0;
-  border-radius: 15px;
-  background: linear-gradient(180deg, rgb(195 74 54 / 18%), rgb(195 74 54 / 12%));
-  color: #a93424;
-  box-shadow: 0 18px 34px rgb(9 20 19 / 12%);
+/* On narrow screens the controls briefly appear while scrolling. */
+.reading-interior:has([data-back-to-top]) {
+  --article-control-size: 40px;
+  --article-control-step: calc(var(--article-control-size) + 6px);
+  --article-control-bottom: calc(env(safe-area-inset-bottom) + 14px);
 }
-
-:is(.reading-edition, .reading-interior) :is(.back-to-top):hover {
-  box-shadow: 0 22px 40px rgb(9 20 19 / 18%);
-}
-
-:is(.reading-edition, .reading-interior) :is(.back-to-top):focus-visible {
-  outline: 3px solid #a93424;
-  outline-offset: 3px;
-}
-
-.reading-interior:has(.article-jump) {
-  --article-control-size: 44px;
-  --article-control-step: calc(var(--article-control-size) + 10px);
-  --article-control-bottom: calc(env(safe-area-inset-bottom) + 16px);
-}
-
-.reading-interior:has(.article-jump) :is(.article-jump) {
-  right: calc(env(safe-area-inset-right) + 14px);
+.reading-interior .back-to-top:is(.article-jump, [data-back-to-top]) {
+  right: calc(env(safe-area-inset-right) + 8px);
   width: var(--article-control-size);
   height: var(--article-control-size);
   bottom: var(--article-control-bottom);
+  border: 1px solid var(--gazette-rule);
+  border-radius: 50%;
+  background: var(--gazette-paper);
+  color: var(--gazette-action);
+  box-shadow: none;
 }
-
+.reading-interior .back-to-top .back-to-top__icon { width: 11px; height: 11px; }
+.reading-interior .back-to-top:is(:hover, :focus-visible) {
+  border-color: var(--gazette-action);
+  background: var(--gazette-tint);
+}
 .reading-interior .jump-to-comments.is-visible + .back-to-top {
   margin-bottom: var(--article-control-step);
+}
+@media (max-width: 1100px) {
+  .reading-interior .back-to-top.is-visible:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .reading-interior .show-jumps .back-to-top.is-visible {
+    opacity: .86;
+    pointer-events: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-interior .back-to-top { transition: none; }
 }
 
 :where(.publication-interior-nav) { display: none; }
@@ -1755,4 +1834,134 @@ html:has(.release-notice[open]) {overflow:hidden}
   .release-notice dl {margin:.4rem 0 .8rem}
   .release-notice dt {margin:.5rem 0 0;font-size:.95rem}
   .release-notice dd {font-size:.88rem;line-height:1.55}
+}
+
+/* 文章阅读工具与书签沿用刊面的墨色和细分隔线。 */
+.reading-directory-heading,
+.reading-actions:not([hidden]),
+.reading-shelf header,
+.reading-shelf li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+.reading-directory-heading h1 { min-width: 0; }
+.reading-interior .body-section-posts .article-hero__title { text-wrap: balance; }
+.reading-actions:not([hidden]) {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: .4rem;
+}
+.reading-interior .article-hero:has(.reading-actions:not([hidden])) { margin-bottom: 14px; }
+.reading-shelf button,
+[data-reading-open],
+.reading-actions button {
+  min-height: 36px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--gazette-action);
+  font: 500 .91rem/1.4 var(--publication-body-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-reading-open][hidden],
+.reading-actions [hidden] { display: none; }
+.publication-index-menu__links button { width: 100%; color: var(--gazette-muted); font-weight: 400; }
+.reading-actions [data-bookmark] {
+  display: inline-flex;
+  align-items: center;
+  gap: .27rem;
+}
+[data-bookmark][aria-pressed="true"] svg { fill: currentColor; }
+.reading-actions [data-reading-open] { color: var(--gazette-muted); }
+[data-reading-resume] { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+[data-reading-message]:not(:empty) { flex-basis: 100%; color: var(--gazette-action); font-size: .9rem; }
+:is(.reading-actions, .reading-shelf) button:hover,
+[data-reading-open]:hover { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 360px) {
+  .reading-actions:not([hidden]) { gap: 0 .65rem; }
+}
+.reading-progress {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--gazette-action);
+  transform-origin: left;
+  pointer-events: none;
+}
+.reading-shelf {
+  box-sizing: border-box;
+  width: min(34rem, calc(100% - 28px));
+  max-height: 80dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 1rem clamp(16px, 4vw, 24px);
+  color: var(--gazette-ink);
+  background: var(--gazette-paper);
+  border: 1px solid var(--gazette-rule);
+  font: 400 1rem/1.65 var(--publication-body-font);
+}
+.reading-shelf::backdrop { background: rgb(41 35 31 / 32%); }
+html:has(.reading-shelf[open]) { overflow: hidden; }
+.reading-shelf h2 { margin: 0; font: 700 1.25rem/1.4 var(--publication-song); }
+.reading-shelf form { margin: 0; }
+.reading-shelf form button { min-width: 36px; font-size: 1.45rem; }
+.reading-shelf-tabs { display: flex; gap: 1.5rem; margin-top: .3rem; border-bottom: 1px solid var(--gazette-rule); }
+.reading-shelf-tabs button { color: var(--gazette-muted); font-size: 1rem; min-height: 42px; }
+.reading-shelf-tabs [aria-pressed="true"] {
+  color: var(--gazette-action);
+  box-shadow: inset 0 -2px currentColor;
+  font-weight: 650;
+}
+.reading-shelf-help { font-size: .875rem; margin: .75rem 0; color: var(--gazette-muted); }
+.reading-shelf [role="status"]:empty { margin: 0; }
+.reading-shelf ul { list-style: none; margin: 0; padding: 0; }
+.reading-shelf li { border-top: 1px solid var(--gazette-rule); }
+.reading-shelf li a { padding-block: .65rem; flex: 1; color: var(--gazette-ink); overflow-wrap: anywhere; text-decoration: none; }
+.reading-shelf li a:hover { color: var(--gazette-action); }
+.reading-shelf li small { display: block; color: var(--gazette-muted); font-size: .85rem; }
+.reading-shelf li button { min-width: 38px; }
+
+.reading-interior .reading-related {
+  margin: 1.5rem auto;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--gazette-rule);
+}
+.reading-interior .reading-related .article-related__title {
+  margin: 0;
+  color: var(--gazette-action);
+  font-size: 1.2rem;
+}
+.reading-related .article-related__list {
+  display: block;
+  margin: .5rem 0 0;
+  padding: 0;
+  overflow: visible;
+}
+.reading-related .related-item,
+.reading-related .related-item:hover {
+  display: block;
+  width: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: .62rem 0;
+  transform: none;
+}
+.reading-related .related-item + .related-item { border-top: 1px solid var(--gazette-rule); }
+.reading-interior .reading-related .related-item__title {
+  display: block;
+  color: var(--gazette-ink);
+  font: 500 1rem/1.55 var(--publication-body-font);
+  overflow-wrap: anywhere;
+}
+.reading-interior .reading-related a:hover .related-item__title {
+  color: var(--gazette-action);
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }

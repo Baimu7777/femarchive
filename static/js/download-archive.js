@@ -252,7 +252,8 @@ async function entryDocument(item,ctx) {
   const info=doc.querySelector('.article-info-card .sidebar-meta');
   const parts=[];
   if(item.groups.length||item.date)parts.push(`<p><small>${escape([kinds[item.kind],...item.groups,item.date].filter(Boolean).join(' · '))}</small></p>`);
-  if(item.aliases?.length)parts.push(`<p>又称　${escape(item.aliases.join('、'))}</p>`);
+  const aliases=item.displayAliases ?? item.aliases;
+  if(aliases?.length)parts.push(`<p>又称　${escape(aliases.join('、'))}</p>`);
   if(description)parts.push(`<p>${escape(description)}</p>`);
   await media(section,item,notes);
   parts.push(articleHtml(section,paths));

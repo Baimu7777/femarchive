@@ -1,8 +1,19 @@
+{{- /* Reserve the image's natural aspect ratio while lazy loading. Only read local assets. */ -}}
+{{- $size := false -}}
+{{- if and (findRE `(?i)^/images/[^?#\\]+\.(png|jpe?g|gif|webp)$` .Destination) (not (in .Destination "..")) -}}
+  {{- $path := printf "static%s" .Destination -}}
+  {{- if fileExists $path -}}
+    {{- with try (images.Config $path) -}}
+      {{- with .Value }}{{ $size = . }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 <figure class="article-figure">
   <img
     src="{{ .Destination | safeURL }}"
     alt="{{ .PlainText }}"
-    {{- with .Title }} title="{{ . }}"{{ end -}}
+    {{ with .Title }}title="{{ . }}"{{ end }}
+    {{ with $size }}width="{{ .Width }}" height="{{ .Height }}" style="width: {{ .Width }}px"{{ end }}
     loading="lazy"
     decoding="async"
   >

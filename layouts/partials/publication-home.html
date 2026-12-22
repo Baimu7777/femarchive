@@ -1,5 +1,5 @@
 {{- $sections := slice
-  (dict "key" "posts" "name" "文章" "unit" "篇" "limit" 5)
+  (dict "key" "posts" "name" "文章" "unit" "篇" "limit" 6)
   (dict "key" "lexicon" "name" "词条" "unit" "条" "limit" 6)
   (dict "key" "news" "name" "新闻" "unit" "则" "limit" 3)
   (dict "key" "figures" "name" "人物" "unit" "位" "limit" 4)
@@ -54,13 +54,13 @@
                 {{- with findRE "(?s)<p(?: [^>]*)?>.*?</p>" .Content 1 -}}
                   {{- $excerpt = index . 0 | plainify | strings.TrimSpace | truncate 180 -}}
                 {{- end -}}
-              {{- else if lt (strings.CountRunes $excerpt) 40 -}}
+              {{- else if and (ne .Section "posts") (lt (strings.CountRunes $excerpt) 40) -}}
                 {{- $excerpt = $page.Plain | replaceRE `\s+` " " | strings.TrimSpace | truncate 180 -}}
               {{- end -}}
               <li{{ if $i }} hidden{{ end }}>
                 <a href="{{ .RelPermalink }}">
                   <strong>{{ .Title }}</strong>
-                  <span class="publication-excerpt">{{ strings.TrimPrefix .Title $excerpt | strings.TrimSpace }}</span>
+                  <span class="publication-pick-summary"><span class="publication-excerpt">{{ strings.TrimPrefix .Title $excerpt | strings.TrimSpace }}</span></span>
                 </a>
               </li>
             {{ end }}
@@ -94,7 +94,7 @@
     {{ $item := . }}
     {{ $pages := index $pagesBySection .key }}
     {{ $shown := sort $pages "Lastmod" "desc" }}
-    <section class="publication-home-section publication-catalog publication-catalog--{{ .key }}" aria-labelledby="home-index-{{ .key }}">
+    <section class="publication-home-section publication-catalog publication-catalog--{{ .key }}" id="home-catalog-{{ .key }}" aria-labelledby="home-index-{{ .key }}">
       <h2 class="publication-section-label" id="home-index-{{ .key }}">{{ .name }} <small>{{ len $pages }} {{ .unit }}</small></h2>
       {{ if eq .key "posts" }}
         {{ partial "publication-home-posts.html" (dict "pages" $shown "limit" .limit) }}

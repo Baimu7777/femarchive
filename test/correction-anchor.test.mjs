@@ -21,3 +21,46 @@ test('a report preserves its selected quote without changing older report text',
   assert.deepEqual(unpackReport(packReport('改成「词语」', quote)), {text:'改成「词语」', quote});
   assert.deepEqual(unpackReport('以前的申报'), {text:'以前的申报', quote:null});
 });
+
+test('an old correction follows the unique edited passage even if the old spelling survives elsewhere', () => {
+  const quote = makeQuote('我不化妆，我不追星。', 2, 4);
+  const body = '她化妆。原文说我不化粧，我不追星。';
+  assert.equal(locateQuote(body, quote), body.indexOf('化粧'));
+  assert.deepEqual(unpackReport(packReport('改字', quote)).quote, quote);
+  assert.equal(locateQuote('她化妆。', quote), -1);
+  assert.equal(locateQuote('这里是化妆，后面不同。', quote), -1);
+});
+
+test('a changed quote needs unique context and a nonempty, bounded replacement', async () => {
+  const {locateQuoteRange} = await import('../static/js/correction-anchor.js');
+  const quote = {text:'旧字',before:'前文',after:'后文'};
+  assert.deepEqual(locateQuoteRange('前文新写法后文', quote), {start:2,length:3});
+  for (const body of ['前文后文', '前文    后文', '前文甲后文前文乙后文', '前文旧字后文前文旧字后文',
+    '前文' + '字'.repeat(241) + '后文', '更换了开头新字也换了结尾']) {
+    assert.equal(locateQuoteRange(body, quote), null);
+  }
+});
+
+test('title and edge quotes keep their exact matches without an arbitrary first hit', () => {
+  const title = {...makeQuote('词条标题',0,4),area:'title'};
+  assert.equal(locateQuote('词条标题',title),0);
+  assert.equal(locateQuote('词条标题词条标题',title),-1);
+  assert.equal(locateQuote('新的前文原词后文',makeQuote('原词后文',0,2)),4);
+  assert.equal(locateQuote('前文原词后文',makeQuote('前文原词',2,4)),2);
+});
+
+test('a second copy of the same context is ambiguous even if the old spelling survives there', () => {
+  const start='原句开头'.repeat(8), end='原句结尾'.repeat(8);
+  const original=start+'旧词'+end;
+  const quote=makeQuote(original+original,32,34);
+  assert.equal(locateQuote(start+'新词'+end+original,quote),-1);
+});
+
+test('a legacy dialog quote may include the related section as context but cannot select it', async () => {
+  const {locateQuoteRange} = await import('../static/js/correction-anchor.js');
+  const body='词条末尾的原文。', related='关联文章及其它资料';
+  const quote=makeQuote(body+related,5,7);
+  assert.deepEqual(locateQuoteRange(body,quote,related),{start:5,length:2});
+  assert.deepEqual(locateQuoteRange('词条末尾的新释义。',quote,related),{start:5,length:3});
+  assert.equal(locateQuoteRange(body,makeQuote(body+related,8,12),related),null);
+});

@@ -1,5 +1,5 @@
 import {sessionWanted} from './notification-state.js';
-import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js';
+import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js?v=2';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
 import {submitComment} from './notification-transport.js?v=guest-1';

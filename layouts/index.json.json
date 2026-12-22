@@ -19,14 +19,20 @@
   {{- $authorText := replaceRE `^\[([^\]]+)\]\(([^)]+)\)$` `$1` $authorRaw -}}
   {{- $date := "" -}}
   {{- if not $page.Date.IsZero -}}{{- $date = $page.Date.Format "2006.01.02" -}}{{- end -}}
-  {{- $entries = $entries | append (dict
+  {{- $entry := dict
     "title" $page.Title "url" $page.RelPermalink "section" $section "type" (index $types $section)
     "author" $authorText "date" $date "commentPath" ($page.Params.comment_path | default $page.RelPermalink)
     "aliases" ($page.Params.aliases | default (slice)) "description" ($page.Description | default "" | plainify)
     "summary" (partial "preview-text.html" (dict "page" $page "limit" 10000))
     "content" ($content | plainify | replaceRE `\s+` " " | strings.TrimSpace)
     "readingCategories" (partial "reading-categories.html" $page)
-    "categories" (default (slice) $page.Params.categories) "tags" (partial "publication-tags.html" $page)) -}}
+    "categories" (default (slice) $page.Params.categories) "tags" (partial "publication-tags.html" $page) -}}
+  {{- with $page.Params.history_id -}}{{- $entry = merge $entry (dict "historyId" .) -}}{{- end -}}
+  {{- with $page.Params.merged_from -}}{{- $entry = merge $entry (dict "mergedFrom" .) -}}{{- end -}}
+  {{- if eq $section "posts" -}}
+    {{- $entry = merge $entry (dict "preview" (partial "preview-text.html" (dict "page" $page "limit" 125) | htmlUnescape)) -}}
+  {{- end -}}
+  {{- $entries = $entries | append $entry -}}
 {{- end -}}
 {{- range site.Data.allsis.items -}}
   {{- if and (findRE `^/allsis/topics/[0-9]+/([0-9]+/)?$` .localUrl) (fileExists (printf "static%sindex.html" .localUrl)) -}}

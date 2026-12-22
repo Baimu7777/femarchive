@@ -67,4 +67,6 @@ hugo --gc --cleanDestinationDir --baseURL "${WEBSITE_PUBLIC_ORIGIN:-https://${VE
 node scripts/optimize-deployment.mjs public
 
 # Check the final bytes, including generated feeds and static files.
-node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts --incremental
+# Only reuse the reviewed image bytes under the matching audit policy.
+REVIEWED_IMAGES_SHA256=8901fc065908abb7e23903c62b6d06022da4ad100847065dca9c858f1bb7df81
+node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts --incremental --reviewed-images "${REVIEWED_IMAGES_SHA256}"

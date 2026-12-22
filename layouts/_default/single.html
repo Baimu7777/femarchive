@@ -18,13 +18,24 @@
             <h1 class="article-hero__title">{{ if in (slice "posts" "news" "figures" "group-affairs") .Section }}{{ partial "publication-title.html" .Title }}{{ else }}{{ .Title }}{{ end }}{{ if eq .Section "lexicon" }}{{ partial "publication-term-marks.html" . }}{{ end }}</h1>
 
             {{ if eq .Section "lexicon" }}
-              {{ with .Params.aliases }}
+              {{ with .Params.aliases | default slice | complement ($.Params.search_only_aliases | default slice) }}
                 <p class="term-aliases">又称：{{ delimit . "、" }}</p>
               {{ end }}
             {{ end }}
 
             {{ with .Description }}
               <p class="article-hero__desc">{{ . }}</p>
+            {{ end }}
+            {{ if in (slice "posts" "news" "figures" "group-affairs" "lexicon") .Section }}
+              <div class="reading-actions" data-reading-actions data-url="{{ .RelPermalink }}"{{ with .Params.history_id }} data-history-id="{{ . }}"{{ end }}{{ with .Params.merged_from }} data-merged-from="{{ . }}"{{ end }} data-version="{{ .Lastmod.Unix }}" hidden>
+                <button type="button" data-bookmark aria-pressed="false">
+                  <svg width="15" height="17" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 2h12v16l-6-4-6 4z"/></svg>
+                  <span>加入书签</span>
+                </button>
+                <button type="button" data-reading-open aria-haspopup="dialog">我的书签</button>
+                <button type="button" data-reading-resume hidden></button>
+                <span role="status" data-reading-message></span>
+              </div>
             {{ end }}
           </header>
 

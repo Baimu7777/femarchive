@@ -3005,7 +3005,6 @@ body.home-hero-dismissed .home-hero {
   .site-footer__wrap {
     display: flex;
     flex-direction: column;
-    gap: 8px;
   }
 
   .site-footer__rss {
@@ -4719,10 +4718,8 @@ i.star-outline svg {
     align-items: flex-start;
   }
 
-  .site-footer__wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .footer-corners {
+    margin-top: 8px;
   }
 
   .site-footer__rss {
@@ -6092,7 +6089,7 @@ html.skip-home-intro .home-content { margin-top: 0; }
 .footer-corners .archive-wordmark { font-size:1.25rem; }
 .site-footer__wrap { container-type: inline-size; }
 .site-footer__notice {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--text-soft);
   /* 完整声明共 29 个全角字符，按页脚的可用宽度缩放。 */
   font-size: min(.82rem, 3.1vw);

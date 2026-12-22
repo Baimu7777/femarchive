@@ -5,7 +5,10 @@
   <main class="archive-page archive-page--posts">
     <div class="shell archive-shell posts-layout">
       <section class="archive-panel publication-directory posts-main">
-        <h1 class="interior-page-title">文章</h1>
+        <div class="reading-directory-heading">
+          <h1 class="interior-page-title">文章</h1>
+          <button type="button" data-reading-open aria-haspopup="dialog" hidden>我的书签</button>
+        </div>
         <a class="posts-category-entry posts-category-link" href="{{ "/categories/" | relLangURL }}">全部分类 <span aria-hidden="true">→</span></a>
         <section class="list-filter">
           <form

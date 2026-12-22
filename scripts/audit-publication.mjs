@@ -2,14 +2,19 @@ import { auditPublication } from './lib/publication-audit.mjs';
 
 import { privateForumHosts } from '../publishing/lib/receiver.mjs';
 
-// Read-only by default. Only the explicit deployment cache may be written.
+// Read-only by default. Only the explicit cache and offline review modes write.
 // No .env loading, network or callbacks. Private values stay in memory.
 const invalid = () => ({ checked: 0, findings: [{ rule: 'INVALID_INPUT', path: '.' }], complete: false });
 async function main(args) {
-  const options = {}, keys = { '--directory': 'directory', '--git': 'git', '--forbidden-file': 'forbiddenFile' };
+  const options = {}, keys = { '--directory': 'directory', '--git': 'git', '--forbidden-file': 'forbiddenFile', '--reviewed-images': 'reviewedImages' };
   let large = false, deployment = false, libraryHosts = false;
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
+    if (flag === '--record-images') {
+      if (options.recordImages) return invalid();
+      options.recordImages = true;
+      continue;
+    }
     if (flag === '--incremental') {
       if (options.incremental) return invalid();
       options.incremental = true;
@@ -35,6 +40,9 @@ async function main(args) {
     options[key] = value;
   }
   if ((libraryHosts || options.incremental) && !deployment) return invalid();
+  if (options.recordImages && (!deployment || !libraryHosts || options.incremental)) return invalid();
+  if (options.reviewedImages !== undefined &&
+      (!options.incremental || !libraryHosts || !/^[a-f0-9]{64}$/.test(options.reviewedImages))) return invalid();
   if (deployment) {
     if (!options.directory || options.git || options.forbiddenFile) return invalid();
     const origins = process.env.WEBSITE_PUBLISHING_FORUM_ORIGINS?.split(',').map(value => value.trim());

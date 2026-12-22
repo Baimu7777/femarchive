@@ -4,4 +4,9 @@
      second decode on the way out. Decoding twice up front turned text that
      was written as &amp;lt;x&amp;gt; into markup-looking <x>. */ -}}
 {{- $text := replaceRE `^\s*解释\s*` "" (htmlUnescape .Plain) | replaceRE `\s+` " " | strings.TrimSpace -}}
-{{- return (dict "title" .Title "polarity" (.Params.polarity | default "") "event" (eq .Params.event true) "aliases" (.Params.aliases | default slice) "url" .RelPermalink "text" (htmlUnescape (truncate 400 $text))) -}}
+{{- $entry := (dict "title" .Title "polarity" (.Params.polarity | default "") "event" (eq .Params.event true) "aliases" (.Params.aliases | default slice) "url" .RelPermalink "text" (htmlUnescape (truncate 400 $text))) -}}
+{{- with .Params.comment_path -}}{{- $entry = merge $entry (dict "commentPath" .) -}}{{- end -}}
+{{- with .Params.search_only_aliases -}}
+  {{- $entry = merge $entry (dict "displayAliases" (complement . $entry.aliases)) -}}
+{{- end -}}
+{{- return $entry -}}

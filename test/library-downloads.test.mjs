@@ -117,3 +117,12 @@ test('downloads never query the feedback board even with an old selection or a m
     assert.deepEqual(queries,comments?['/posts/1/,/lexicon/abc/']:[]);
   }
 });
+
+test('search-only names can find a download without being shown as an alias', async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const template=await readFile(new URL('../layouts/partials/download-catalog.html',import.meta.url),'utf8');
+  assert.match(template,/\.Params\.search_only_aliases/);
+  assert.match(template,/"displayAliases"/);
+  const entry={...list[2],aliases:['新语','相关事件'],displayAliases:['新语']};
+  assert.deepEqual(filterItems([entry],'lexicon','','相关事件'),[entry]);
+});

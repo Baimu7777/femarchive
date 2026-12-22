@@ -34,6 +34,7 @@
       {{- end -}}
       {{- $sectionSlug := lower (printf "%s/%s" $candidate.Section $baseName | replaceRE "^/+" "" | replaceRE "/+$" "") -}}
       {{- if and
+            (not $candidate.Draft)
             (ne $candidate.RelPermalink $current.RelPermalink)
             (not (in $seen $candidate.RelPermalink))
             (or
@@ -51,9 +52,38 @@
   {{- end -}}
 {{- end -}}
 
+{{- /* Keep every manual choice first. Fill gaps with published articles only,
+       preferring a shared lexicon entry (including aliases) to a category. */ -}}
+{{- if and (eq .Section "posts") (lt (len $relatedPages) 3) -}}
+  {{- $categories := partialCached "reading-categories.html" . .RelPermalink -}}
+  {{- $terms := slice -}}
+  {{- range .Params.tags -}}
+    {{- with partialCached "publication-term-url.html" . . -}}{{- $terms = $terms | append . -}}{{- end -}}
+  {{- end -}}
+  {{- $sameTerm := slice -}}
+  {{- $sameCategory := slice -}}
+  {{- range (where .Site.RegularPages "Section" "posts").ByDate.Reverse -}}
+    {{- if or .Draft (eq .RelPermalink $current.RelPermalink) (in $seen .RelPermalink) }}{{ continue }}{{ end -}}
+    {{- $matched := false -}}
+    {{- if $terms -}}
+      {{- range .Params.tags -}}
+        {{- if in $terms (partialCached "publication-term-url.html" . .) }}{{ $matched = true }}{{ break }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $matched -}}
+      {{- $sameTerm = $sameTerm | append . -}}
+    {{- else if intersect $categories (partialCached "reading-categories.html" . .RelPermalink) -}}
+      {{- $sameCategory = $sameCategory | append . -}}
+    {{- end -}}
+    {{- if or (ge (len $sameTerm) 3) (and (not $terms) (ge (len $sameCategory) 3)) }}{{ break }}{{ end -}}
+  {{- end -}}
+  {{- range first (sub 3 (len $relatedPages)) ($sameTerm | append $sameCategory) -}}
+    {{- $relatedPages = $relatedPages | append . -}}
+  {{- end -}}
+{{- end -}}
+
 {{- if gt (len $relatedPages) 0 -}}
-  <section class="article-related">
-    <p class="article-related__eyebrow">MORE TO READ</p>
+  <section class="article-related reading-related" aria-label="相关阅读">
     <h2 class="article-related__title">相关阅读</h2>
     <div class="related-list article-related__list">
       {{- range $relatedPages -}}

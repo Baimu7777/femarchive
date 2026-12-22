@@ -5,7 +5,8 @@ export const SESSION_FLAG='archive-notice-session';
 export function sessionWanted(storage){try{return storage.getItem(SESSION_FLAG)==='1';}catch{return false;}}
 export function wantSession(storage){try{storage.setItem(SESSION_FLAG,'1');}catch{}}
 export function safeNoticeURL(value){if(typeof value!=='string'||value.startsWith('//')||value.includes('..')||value.length>500)return null;if(value==='/submission-guidelines/'||value==='/submission-guidelines/#comments')return value;if(/^\/group-affairs\/[a-zA-Z0-9-]+\/(?:#comments)?$/u.test(value))return value;return /^\/(?:posts\/|news\/|figures\/|lexicon\/|#feedback|#report-)/.test(value)?value:null;}
-const KINDS=['posts','news','lexicon','figures'];
+const labels={posts:'新文章',news:'新新闻',lexicon:'新词条',figures:'新人物'};
+const KINDS=Object.keys(labels);
 export function updatePublicState(previous,items,now=Date.now()){
  // Reconcile only against a complete, valid catalog. Never purge on an error page.
  if(!Array.isArray(items)||!items.length||items.some(x=>!x||typeof x.id!=='string'||!x.id||
@@ -21,8 +22,8 @@ export function updatePublicState(previous,items,now=Date.now()){
  const notices=previous.items.flatMap(entry=>{
   const live=current.get(entry?.id);
   return live && known.has(live.id) && safeNoticeURL(entry.href)
-   ? [{...entry,title:live.title,kind:live.kind,href:live.url}] : [];
+   ? [{...entry,title:live.title,kind:live.kind,message:labels[live.kind],href:live.url}] : [];
  });
- for(const item of valid)if(!known.has(item.id)){if(!tracked.includes(item.kind)){known.add(item.id);continue;}notices.unshift({id:item.id,kind:item.kind,title:item.title,message:({posts:'新文章',news:'新新闻',lexicon:'新词条',figures:'新人物'})[item.kind],href:item.url,time:Date.parse(item.publishedAt)||now,read:false});known.add(item.id);}
+ for(const item of valid)if(!known.has(item.id)){if(!tracked.includes(item.kind)){known.add(item.id);continue;}notices.unshift({id:item.id,kind:item.kind,title:item.title,message:labels[item.kind],href:item.url,time:Date.parse(item.publishedAt)||now,read:false});known.add(item.id);}
  return {known:[...current.keys()],kinds:KINDS,items:notices.sort((a,b)=>b.time-a.time).slice(0,500),checked:now};
 }

@@ -24,6 +24,7 @@
           </div>
 
           <p id="searchMeta" class="search-meta" role="status">输入关键词后开始检索。</p>
+          <button type="button" class="search-more" id="searchRetry" hidden>重试</button>
         </section>
 
         <div id="searchResults" class="archive-grid archive-grid--search"></div>
@@ -35,5 +36,5 @@
 {{ end }}
 
 {{ define "scripts" }}
-  <script src="{{ "/js/search.js" | relLangURL }}?v={{ readFile "static/js/search.js" | md5 }}" defer></script>
+  <script type="module" src="{{ "/js/search.js" | relLangURL }}?v={{ readFile "static/js/search.js" | md5 }}"></script>
 {{ end }}

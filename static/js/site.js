@@ -9,25 +9,51 @@
   if (!more) return;
 
   const archiveURL = more.href;
-  filters.hidden = false;
-  filters.addEventListener('click', (event) => {
-    const selected = event.target.closest('button');
-    if (!selected) return;
-
+  const browse = document.defaultView?.libraryBrowse;
+  let category = '';
+  browse?.register('homeCategory', () => category);
+  const select = selected => {
+    category = selected.value;
     const destination = new URL(archiveURL);
-    if (selected.value) destination.searchParams.set('category', selected.value);
+    if (category) destination.searchParams.set('category', category);
     more.href = destination.href;
-    more.setAttribute('aria-label', '查看更多' + selected.value + '文章');
+    more.setAttribute('aria-label', '查看更多' + category + '文章');
 
     for (const button of buttons) {
       const active = button === selected;
       button.setAttribute('aria-pressed', String(active));
       document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
     }
+  };
+  const previous = Array.from(buttons).find(button => button.value === browse?.saved.homeCategory);
+  if (previous) select(previous);
+  filters.hidden = false;
+  filters.addEventListener('click', event => {
+    const selected = event.target.closest('button');
+    if (selected) select(selected);
   });
 })();
 
 (() => {
+  // A failed import stays cached for its URL in this document. Only a
+  // failed load needs a new URL. Share successful and in-flight loads.
+  let searchTools;
+  let searchAttempts = 0;
+  const loadLibrarySearch = () => {
+    if (!searchTools) {
+      const suffix = searchAttempts ? '?retry=' + searchAttempts : '';
+      searchTools = import('/js/search-tools.js' + suffix).catch(cause => {
+        searchTools = null;
+        searchAttempts++;
+        const error = new Error('Search tools unavailable', { cause });
+        error.name = 'SearchToolsError';
+        throw error;
+      });
+    }
+    return searchTools;
+  };
+  if (document.defaultView) document.defaultView.loadLibrarySearch = loadLibrarySearch;
+
   const isHomePage =
     document.documentElement.classList.contains('body-home') ||
     document.body?.classList.contains('body-home');
@@ -42,7 +68,15 @@
     }, 0);
   };
 
-  if (isHomePage && !document.documentElement.classList.contains('skip-home-intro')) {
+  const browse = document.defaultView?.libraryBrowse;
+  if (isHomePage && browse) {
+    // An intro scrolled just beyond the viewport can still occupy one screen.
+    // Recreate that layout on return, even if the session flag has changed.
+    browse.register('homeIntro', () => !document.documentElement.classList.contains('skip-home-intro')
+      && !document.body.classList.contains('home-hero-dismissed'));
+    if (browse.saved.url) document.documentElement.classList.toggle('skip-home-intro', !browse.saved.homeIntro);
+  }
+  if (isHomePage && !browse?.saved.url && !document.documentElement.classList.contains('skip-home-intro')) {
     try {
       if ('scrollRestoration' in history) {
         history.scrollRestoration = 'manual';
@@ -190,6 +224,7 @@
                 list.append(element);
               });
             }
+            browse?.restore();
           }).catch(() => {});
       }
     }
@@ -491,8 +526,8 @@
     const categoriesFor = item => item.readingCategories || item.categories || [];
     const directory = document.querySelector('.publication-directory');
     const showPageviews = !directory || directory.querySelector('.card-pageview-count');
-    const renderArchiveCard = (item) => {
-      const summary = item.description || item.summary || String(item.content || '').slice(0, 120);
+    const renderArchiveCard = (item, search) => {
+      const summary = item.preview ?? (item.description || item.summary || String(item.content || '').slice(0, 120));
       const author = escapeHtml(item.author || '');
       const date = escapeHtml(item.date || '');
       const categories = categoriesFor(item).slice(0, 2)
@@ -520,7 +555,7 @@
             </div>
             <h3 class="archive-card__title">${escapeHtml(item.title)}</h3>
             ${directory && (categories || tags) ? `<div class="archive-chip-row archive-card__tags">${categories}${tags}</div>` : ''}
-            <p class="archive-card__summary">${escapeHtml(summary)}</p>
+            <p class="archive-card__summary">${search ? search.excerpt(item) : escapeHtml(summary)}</p>
             <div class="archive-card__foot">
               ${directory ? '' : `<div class="archive-card__foot-left"><div class="archive-chip-row archive-chip-row--bottom">${tags}</div></div>`}
               <div class="archive-card__foot-right">
@@ -559,6 +594,13 @@
       let currentSearchResults = [];
 
       if (!input || !target) return;
+
+      let search;
+      let pendingRestore = browse?.saved.archive;
+      if (pendingRestore) input.value = pendingRestore.query;
+      browse?.register('archive', () => pendingRestore ?? ({
+        query: input.value, page: currentSearchPage, count: visibleSearchCount,
+      }));
 
       let searchResultTools = null;
       let searchResultMeta = null;
@@ -711,41 +753,21 @@
           if (input.value.trim() || categorySelect?.value || showingSearchResults) return;
           target.innerHTML = activityMarkup;
           refreshDynamicCounts();
+          browse?.restore();
         } catch {
           // The pre-rendered list remains usable if live comment data is unavailable.
         }
       };
 
-      const filterIndexedItems = (data, keyword) => {
-        const lowerKeyword = keyword.toLowerCase();
+      const filterIndexedItems = (data) => {
         const category = categorySelect?.value;
-
-        return data
-          .filter((item) => {
-            if (sectionFilter && item.section !== sectionFilter) return false;
-            if (category && !categoriesFor(item).includes(category)) return false;
-
-            if (taxonomyFilter && termFilter) {
-              const values = Array.isArray(item[taxonomyFilter]) ? item[taxonomyFilter] : [];
-              if (!values.includes(termFilter)) return false;
-            }
-
-            if (!lowerKeyword) return true;
-
-            const haystack = [
-              item.title,
-              item.description,
-              item.summary,
-              item.content,
-              item.author,
-              ...categoriesFor(item),
-              ...(item.tags || []),
-            ]
-              .join(' ')
-              .toLowerCase();
-
-            return haystack.includes(lowerKeyword);
-          });
+        return data.filter(item => {
+          if (sectionFilter && item.section !== sectionFilter) return false;
+          if (category && !categoriesFor(item).includes(category)) return false;
+          if (!taxonomyFilter || !termFilter) return true;
+          const values = item[taxonomyFilter];
+          return Array.isArray(values) && values.includes(termFilter);
+        });
       };
 
       const applyLocalFilter = () => {
@@ -779,7 +801,7 @@
           const startIndex = (currentSearchPage - 1) * pageSize;
           const visibleResults = currentSearchResults.slice(startIndex, startIndex + pageSize);
 
-          target.innerHTML = visibleResults.map(renderArchiveCard).join('');
+          target.innerHTML = visibleResults.map(item => renderArchiveCard(item, search)).join('');
 
           if (empty) {
             empty.hidden = totalCount !== 0;
@@ -818,7 +840,7 @@
           : totalCount;
         const visibleResults = currentSearchResults.slice(0, visibleCount);
 
-        target.innerHTML = visibleResults.map(renderArchiveCard).join('');
+        target.innerHTML = visibleResults.map(item => renderArchiveCard(item, search)).join('');
 
         if (empty) {
           empty.hidden = totalCount !== 0;
@@ -847,11 +869,15 @@
       retry.type = 'button';
       retry.className = 'search-page-btn';
       retry.textContent = '重试';
-      searchError.append('暂时无法读取搜索结果。', retry);
+      const errorMessage = document.createTextNode('');
+      searchError.append(errorMessage, retry);
       if (indexUrl) target.after(searchError);
-      retry.addEventListener('click', () => applyIndexedFilter());
+      retry.addEventListener('click', () => {
+        if (pendingRestore) browse?.resumeRestore();
+        applyFilter();
+      });
 
-      const applyIndexedFilter = async () => {
+      const applyIndexedFilter = async (saved) => {
         searchError.hidden = true;
         const requestId = latestRequest + 1;
         latestRequest = requestId;
@@ -859,7 +885,7 @@
         const keyword = input.value.trim();
         if (!keyword && !categorySelect?.value) {
           restoreOriginalList();
-          return;
+          return true;
         }
 
         setSearchingState(true);
@@ -878,22 +904,30 @@
               target.innerHTML = matches.map(card => card.html).join('');
               if (empty) empty.hidden = matches.length !== 0;
               refreshDynamicCounts();
-              return;
+              return true;
             }
           }
 
-          const data = await getIndex(indexUrl);
+          const [data, tools] = await Promise.all([
+            getIndex(indexUrl),
+            keyword ? loadLibrarySearch() : null,
+          ]);
           if (requestId !== latestRequest) return;
 
-          currentSearchResults = filterIndexedItems(data, keyword);
-          currentSearchPage = 1;
+          search = tools?.createSearch(keyword);
+          const filtered = filterIndexedItems(data);
+          currentSearchResults = search ? search.rank(filtered) : filtered;
+          currentSearchPage = saved?.page || 1;
           visibleSearchCount = initialSearchLimit > 0
-            ? Math.min(initialSearchLimit, currentSearchResults.length)
+            ? Math.min(saved?.count || initialSearchLimit, currentSearchResults.length)
             : currentSearchResults.length;
 
           renderLimitedSearchResults();
-        } catch {
+          return true;
+        } catch (error) {
           if (requestId !== latestRequest) return;
+          errorMessage.data = error.name === 'SearchToolsError'
+            ? '暂时无法加载搜索功能。' : '暂时无法读取搜索数据。';
           showingSearchResults = true;
           target.replaceChildren();
           hideSearchResultTools();
@@ -902,16 +936,20 @@
         }
       };
 
-      const applyFilter = () => {
+      const applyFilter = async () => {
         if (indexUrl) {
-          applyIndexedFilter();
-          return;
+          if (!await applyIndexedFilter(pendingRestore)) return;
+        } else {
+          applyLocalFilter();
         }
-
-        applyLocalFilter();
+        if (pendingRestore) {
+          pendingRestore = null;
+          browse?.restore();
+        }
       };
 
       const handleFilterInput = () => {
+        pendingRestore = null;
         syncClearButton();
         applyFilter();
       };
@@ -989,6 +1027,10 @@
       }
 
       syncClearButton();
+      if (pendingRestore?.query.trim() && indexUrl) {
+        showingSearchResults = true;
+        target.replaceChildren();
+      }
       applyFilter();
       if (manifestURL) {
         loadArticleActivity();
@@ -1066,6 +1108,15 @@
     const comments = document.getElementById('comments');
 
     if (backToTop) {
+      const page = backToTop.closest('.article-page, .rules-page');
+      const narrow = window.matchMedia('(max-width: 1100px)');
+      let hideTimer;
+      const revealJumps = () => {
+        if (!page || !narrow.matches || document.querySelector('dialog[open]')) return;
+        page.classList.add('show-jumps');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => page.classList.remove('show-jumps'), 1200);
+      };
       const syncBackToTop = () => {
         const visible = (window.scrollY || document.documentElement.scrollTop || 0) > 320;
         backToTop.hidden = false;
@@ -1083,7 +1134,14 @@
 
       jumpToComments?.addEventListener('blur', syncBackToTop);
       syncBackToTop();
-      window.addEventListener('scroll', syncBackToTop, { passive: true });
+      revealJumps();
+      window.addEventListener('scroll', () => {
+        syncBackToTop();
+        revealJumps();
+      }, { passive: true });
+      page?.addEventListener('click', event => {
+        if (!event.target.closest('a, button, input, textarea, select, summary, img') && !window.getSelection()?.toString()) revealJumps();
+      });
       window.addEventListener('resize', syncBackToTop, { passive: true });
     }
 
@@ -1191,7 +1249,7 @@
         syncHeroWithScroll();
       };
 
-      forceScrollTop();
+      if (!browse?.saved.url) forceScrollTop();
       syncHeroWithScroll();
 
       window.addEventListener('scroll', syncHeroWithScroll, { passive: true });

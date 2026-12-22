@@ -1,6 +1,6 @@
 // Local and build-time audit only. Never import this module from an API entry.
 // Ported from the reviewed publication auditor; no private denylist is embedded.
-import { openDeploymentCache, outputDigest } from "./publication-cache.mjs";
+import { imageDigest, loadImageReview, openDeploymentCache, outputDigest, reviewDomain, saveImageReview } from "./publication-cache.mjs";
 import { isUtf8 } from "node:buffer";
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
@@ -176,6 +176,7 @@ function inspectText(text, matches, limits) {
 class Audit {
     limits;
     matches;
+    eligibleImage = false;
     result = { checked: 0, findings: [], complete: true };
     totalBytes = 0;
     entries = 0;
@@ -183,8 +184,13 @@ class Audit {
     keys = new Set();
     constructor(limits, needles, libraryHosts) {
         this.limits = limits;
-        this.matches = text => needles.some(needle => text.includes(needle))
-            || (libraryHosts && containsUnlistedHost(text));
+        this.matches = text => {
+            // During manual review observe every decoded view, including PNG
+            // metadata, without relaxing the normal forbidden-value checks.
+            if (this.eligibleImage && text.includes(reviewDomain)) this.eligibleImage = false;
+            return needles.some(needle => text.includes(needle))
+                || (libraryHosts && containsUnlistedHost(text));
+        };
     }
     safePath(path) {
         // Never expose a path containing a forbidden value, even in an encoded filename.
@@ -289,7 +295,10 @@ class Audit {
         if (!ended)
             this.add("UNREADABLE_METADATA", path, true);
     }
-    async directory(root, cache) {
+    async directory(root, cache, reviewed, recording) {
+        // A cold incremental build may have no persistent cache. Keep its
+        // successful image checks local to this walk and this exact policy.
+        const seenImages = this.result.incremental ? new Map() : null;
         const visit = async (absolute, relative, depth) => {
             if (this.stopped)
                 return;
@@ -325,21 +334,34 @@ class Audit {
                     const bytes = await readRegularFile(absolute, this.limits.maxFileBytes);
                     if (bytes.length !== stat.size) throw new AuditFailure("CHANGED_DURING_AUDIT");
                     this.result.checked++;
-                    // Always inspect names and check file types and limits. Only the
-                    // expensive decoders can be skipped for an identical final file.
-                    const key = cache && outputDigest(relative, bytes);
-                    const extra = cache?.previous.get(key);
+                    const picture = this.result.images && imageDigest(relative, bytes);
+                    const key = picture || (cache && outputDigest(relative, bytes));
+                    const cached = cache?.previous.get(key);
+                    const approved = picture ? reviewed?.get(picture) : undefined;
+                    const extra = cached ?? approved ?? (picture ? seenImages?.get(picture) : undefined);
                     if (extra !== undefined) {
                         // Cached PNG metadata still counts toward the total byte budget.
                         if (!this.reserve(extra, relative, this.limits.maxTotalBytes)) return;
-                        cache.current.set(key, extra);
+                        cache?.current.set(key, extra);
                         this.result.incremental.reused++;
+                        if (picture) {
+                            this.result.images.reused++;
+                            if (cached === undefined && approved !== undefined) this.result.images.reviewed++;
+                        }
                         return;
                     }
                     const before = this.totalBytes;
                     if (this.result.incremental) this.result.incremental.scanned++;
+                    if (picture) this.result.images.scanned++;
+                    this.eligibleImage = Boolean(picture && recording);
                     this.binary(bytes, "FORBIDDEN_CONTENT", relative);
-                    if (cache) cache.current.set(key, this.totalBytes - before);
+                    const expanded = this.totalBytes - before;
+                    if (this.eligibleImage) recording.set(picture, expanded);
+                    this.eligibleImage = false;
+                    if (this.result.complete && !this.result.findings.length) {
+                        if (picture) seenImages?.set(picture, expanded);
+                        cache?.current.set(key, expanded);
+                    }
                 }
                 else
                     this.add("UNSUPPORTED_ENTRY", relative, true);
@@ -604,15 +626,25 @@ export async function auditPublication(options) {
     try {
         if (options.directory) {
             const root = resolve(options.directory);
-            let cache = null;
-            if (options.incremental) {
+            let cache, reviewed, recording;
+            if (options.incremental || options.recordImages) {
                 if (root !== resolve("public") || options.forbiddenFile !== undefined) return invalid();
+                audit.result.images = { scanned: 0, reused: 0, reviewed: 0 };
+            }
+            if (options.incremental) {
                 audit.result.incremental = { scanned: 0, reused: 0, saved: false };
                 cache = await openDeploymentCache({ limits, needles, libraryHosts }, readRegularFile);
+                if (libraryHosts) reviewed = await loadImageReview(options.reviewedImages, limits, needles, readRegularFile);
             }
-            await audit.directory(root, cache);
-            if (cache && audit.result.checked && audit.result.complete && !audit.result.findings.length)
-                audit.result.incremental.saved = await cache.save();
+            if (options.recordImages) {
+                if (!libraryHosts || options.incremental || options.reviewedImages) return invalid();
+                recording = new Map();
+            }
+            await audit.directory(root, cache, reviewed, recording);
+            if (audit.result.checked && audit.result.complete && !audit.result.findings.length) {
+                if (cache) audit.result.incremental.saved = await cache.save();
+                if (recording?.size) audit.result.imageReviewDigest = await saveImageReview(recording, limits);
+            }
         }
         else
             await audit.git(resolve(options.git));

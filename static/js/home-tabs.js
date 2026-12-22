@@ -57,6 +57,13 @@ export function setupEditorPicks(panel, list) {
   let inView = !view.IntersectionObserver;
   let current = 0;
   let timer;
+  const previous = view.libraryBrowse?.saved.pick;
+  if (previous > 0 && previous < items.length) {
+    items[0].hidden = true;
+    current = previous;
+    items[current].hidden = false;
+  }
+  view.libraryBrowse?.register('pick', () => current);
 
   function schedule() {
     view.clearTimeout(timer);
@@ -126,6 +133,7 @@ function setupPanel(tab) {
       status.textContent = '评论暂时无法加载，请再点「最新评论」重试。';
     } finally {
       loading = false;
+      window.libraryBrowse?.restore();
     }
   }
 
@@ -165,7 +173,11 @@ function mountFeeds(root) {
     const target = entries.find(entry => '#' + entry.tab.id === location.hash);
     if (target) select(target);
   }
-  revealTarget();
+  const browse = window.libraryBrowse;
+  const selected = entries.find(entry => entry.tab.id === browse?.saved.feed);
+  if (selected) select(selected);
+  else revealTarget();
+  browse?.register('feed', () => entries.find(entry => !entry.panel.hidden)?.tab.id);
   window.addEventListener('hashchange', revealTarget);
 }
 

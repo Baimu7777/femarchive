@@ -27,11 +27,23 @@ Use independent credentials and targets for staging. An accepted publication mea
 
 ### Incremental privacy check
 
-The final step in `build.sh` checks the generated `public/` directory, including feeds, images and fonts. Every build validates paths, reads the final files and enforces the size limits. It skips the expensive decoding only when the path and bytes match a clean record under the same rules. The build log reports `scanned`, `reused` and whether the new record was `saved`.
+The last step in `build.sh` checks the final `public/` tree. Every build checks paths, file types, symlinks and limits and reads each file in full. A SHA-256 digest of the final bytes identifies a raster image, including its metadata. Renaming a photo still checks the new path. Other outputs also bind their digest to the path.
 
-The deployment uses [Vercel's build cache](https://vercel.com/docs/deployments/troubleshoot-a-build#what-is-cached) at `.vercel/cache/publication-audit.json`, outside the published directory. This file contains digests, expanded byte counts and an authentication tag. The build derives a purpose-specific signing key in memory from the existing server-side `WEBSITE_PUBLISHING_TOKEN`. Never commit this cache, pass the credential on the command line or expose it to a browser.
+- A clean deployment can sign an incremental record in [Vercel’s build cache](https://vercel.com/docs/deployments/troubleshoot-a-build#what-is-cached) at `.vercel/cache/publication-audit.json`. This covers new pictures and other outputs. It requires the existing server-side `WEBSITE_PUBLISHING_TOKEN`. Changes to the credential, runtime, policy, checker or deployment context invalidate the record. Keep the credential and runtime cache out of Git and public output.
+- The reviewed inventory at `scripts/reviewed-images.json` also works on a cold builder. Its digest is pinned in `build.sh`. The file contains a policy fingerprint, image digests and expanded metadata sizes. It contains no names, private settings or image data. The inventory covers only JPEG, PNG, GIF and WebP files whose inspected views contained no occurrence of the public parent domain. Additional restrictions outside that domain disable this inventory. Any mismatched digest, decoder, rule or limit requires a signed record under the current policy or a fresh scan.
+- In an incremental build, identical new pictures share one successful content check even without a persistent cache. Every copy still counts toward the full file and expanded metadata limits. The log's `images.scanned` and `images.reused` count files. `images.reviewed` is the subset reused from the inventory. `incremental.saved` refers only to the signed runtime cache. A failed scan never updates either record.
 
-A missing credential or unavailable cache falls back to full scanning. A cold build, invalid record, changed key, changed privacy policy or updated decoder also causes a full scan. Only a complete, nonempty scan with no findings may replace the record. To force a full read-only check, run `node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts` without `--incremental`. Manual file and Git audits do not use this cache.
+#### Refreshing the reviewed inventory
+
+This is an optional offline step after a large media import or a change to the checker. Use the Node version in `build.sh` and the final optimized `public/` tree. Keep the usual private configuration in the environment. The command performs a full scan with both caches disabled.
+
+```sh
+node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts --record-images
+```
+
+A clean run with eligible images writes a new `reviewed-images.json` at the project root and reports `imageReviewDigest`. It refuses to replace an existing file. Review the result, move the new file to `scripts/reviewed-images.json` and update `REVIEWED_IMAGES_SHA256` in `build.sh` together. Run `node --test test/reviewed-images.test.mjs` before committing. An ordinary deployment never changes this inventory.
+
+For a full read-only check, run `node scripts/audit-publication.mjs --directory public --deployment --large-repository --library-hosts`. Manual file and Git checks do not consume deployment records.
 
 ## Unlisted lexicon
 

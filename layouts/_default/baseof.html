@@ -2,6 +2,9 @@
 <html lang="zh-CN" class="{{ if .IsHome }}reading-edition{{ else }}reading-interior{{ end }}">
 <head>
   {{ partial "head.html" . }}
+  {{ if not .IsPage }}
+    <script src="{{ "js/browse-history.js" | relURL }}?v={{ readFile "static/js/browse-history.js" | md5 }}" defer></script>
+  {{ end }}
   {{- $viewImages := or .IsPage (eq .Section "lexicon") -}}
   {{ if $viewImages }}
     <link rel="stylesheet" href="{{ "css/image-viewer.css" | relURL }}?v={{ readFile "static/css/image-viewer.css" | md5 }}">
@@ -26,6 +29,9 @@
   </main>
 {{ partial "footer.html" . }}
 {{ partial "notification-center.html" . }}
+{{ if or .IsHome (eq .Section "posts") (and .IsPage (in (slice "news" "figures" "group-affairs" "lexicon") .Section)) }}
+  {{ partial "reading-shelf.html" . }}
+{{ end }}
 {{ if $viewImages }}{{ partial "image-viewer.html" . }}{{ end }}
 {{- /* Versioned by content, so an unchanged script stays cached across builds. */}}
 <script src="{{ "js/site.js" | relURL }}?v={{ readFile "static/js/site.js" | md5 }}" defer></script>

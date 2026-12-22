@@ -1,0 +1,14 @@
+<dialog id="reading-shelf" class="reading-shelf" data-reading-shelf data-index-url="{{ "index.json" | relLangURL }}" aria-labelledby="reading-shelf-label">
+  <header>
+    <h2 id="reading-shelf-label">书签与进度</h2>
+    <form method="dialog"><button type="submit" aria-label="关闭书签">×</button></form>
+  </header>
+  <div class="reading-shelf-tabs" role="group" aria-label="选择列表">
+    <button type="button" data-reading-view="bookmark" aria-pressed="true">我的书签</button>
+    <button type="button" data-reading-view="progress" aria-pressed="false">阅读进度</button>
+  </div>
+  <p class="reading-shelf-help">只保存在当前浏览器，清除本站数据后会丢失。</p>
+  <p role="status" data-reading-status></p>
+  <ul data-reading-items></ul>
+</dialog>
+<script type="module" src="{{ "js/reading.js" | relURL }}?v={{ readFile "static/js/reading.js" | md5 }}"></script>

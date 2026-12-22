@@ -1,5 +1,5 @@
 {{- $pages := where site.RegularPages "Section" "in" (slice "posts" "news" "figures") -}}
 {{- with site.GetPage "/lexicon" -}}{{- $pages = $pages | append .RegularPages -}}{{- end -}}
 {{- $items := slice -}}
-{{- range $pages -}}{{- $items = $items | append (dict "id" .RelPermalink "kind" .Section "title" .Title "url" .RelPermalink "publishedAt" (.Date.Format "2006-01-02T15:04:05Z07:00")) -}}{{- end -}}
+{{- range $pages -}}{{- $items = $items | append (dict "id" (.Params.history_id | default .RelPermalink) "kind" .Section "title" .Title "url" .RelPermalink "publishedAt" (.Date.Format "2006-01-02T15:04:05Z07:00")) -}}{{- end -}}
 {{- dict "items" $items "count" (len $items) | jsonify -}}

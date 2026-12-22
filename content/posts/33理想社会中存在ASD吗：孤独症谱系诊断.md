@@ -66,10 +66,10 @@ license: "该作品版权归原作者所有。"
 
 {{< hl block=true >}}
 - Persistent deficits in social communication and social interaction across multiple contexts.在多种情境中持续存在社会沟通和社会互动方面的缺陷
-- Restricted, repetitive patterns of behavior, interests, or activities, as manifested by at least two of the following, currently or by history. 限制性、重复性的行为模式、兴趣或活动，表现为以下至少两项（例子省略），目前存在或既往曾存在。
-- Symptoms must be present in the early developmental period (but may not become fully manifest until social demands exceed limited capacities, or may be masked by learned strategies in later life). 症状必须存在于早期发育阶段（但可能直到社会需求超过其有限能力时才完全显现，或在后期被习得的应对策略所掩盖。
+- Restricted, repetitive patterns of behavior, interests, or activities, as manifested by at least two of the following, currently or by history. 行为、兴趣或活动呈现局限、重复的模式，目前或过去至少符合四类表现中的两类（具体类别及示例从略）。
+- Symptoms must be present in the early developmental period (but may not become fully manifest until social demands exceed limited capacities, or may be masked by learned strategies in later life). 症状必须在发育早期就已存在（但可能直到社交要求超出个人能力时才完全显现，也可能在日后被习得的应对策略掩盖）。
 - Symptoms cause clinically significant impairment in social, occupational, or other important areas of current functioning. 症状导致当前社会、职业或其她重要功能领域出现临床上显著的损害。
-- These disturbances are not better explained by intellectual disability (intellectual developmental disorder) or global developmental delay. Intellectual disability and autism spectrum disorder frequently co-occur; to make comorbid diagnoses of autism spectrum disorder and intellectual disability, social communication should be below that expected for general developmental level.这些障碍不能更好地用智力障碍（智力发育障碍）或全面发育迟缓来解释。智力障碍与自闭症谱系障碍常常同时存在；若要同时诊断自闭症谱系障碍与智力障碍，则社会交往能力应低于其整体发育水平所应达到的程度。
+- These disturbances are not better explained by intellectual disability (intellectual developmental disorder) or global developmental delay. Intellectual disability and autism spectrum disorder frequently co-occur; to make comorbid diagnoses of autism spectrum disorder and intellectual disability, social communication should be below that expected for general developmental level.这些表现无法用智力障碍（智力发育障碍）或全面发育迟缓来更好地解释。智力障碍与孤独症谱系障碍常常同时存在。若要同时诊断这两种障碍，个体的社会沟通能力须低于根据其总体发育情况作出的预期。
 {{< /hl >}}
 
 ---

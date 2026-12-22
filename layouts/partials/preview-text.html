@@ -8,6 +8,31 @@
   {{- $content = replaceRE `(?is)<div class="mycard"[^>]*>.*?</div>\s*</div>` "" $content -}}
   {{- $content = replaceRE `(?is)<blockquote[^>]*class="[^"]*\bquote\b[^"]*"[^>]*>.*?</blockquote>` "" $content -}}
   {{- $content = replaceRE `(?is)<blockquote[^>]*class="[^"]*\bquote-center\b[^"]*"[^>]*>.*?</blockquote>` "" $content -}}
+  {{- if and (eq $page.Section "posts") (lt $limit 10000) -}}
+    {{- /* Keep the full index and source intact. Use prose for visible snippets. */ -}}
+    {{- $content = replaceRE `(?is)<(?:p|div)[^>]*class="[^"]*\bdouban-comments-title\b[^"]*".*$` "" $content -}}
+    {{- $content = replaceRE `(?is)<(?:h[1-6]|figcaption|pre|table)\b[^>]*>.*?</(?:h[1-6]|figcaption|pre|table)>` " " $content -}}
+    {{- /* Strip HTML as a whole. A newline can occur inside an image tag. */ -}}
+    {{- $break := "\u001e" -}}
+    {{- $content = replaceRE `(?i)</(?:p|li|div)>|<br\s*/?>` $break $content | plainify -}}
+    {{- $lines := slice -}}
+    {{- $short := slice -}}
+    {{- range split $content $break -}}
+      {{- $line := . | htmlUnescape | replaceRE `(?i)(?:链接[：:]\s*)?https?://[^\s，。；、！？）]+` "" | strings.TrimSpace -}}
+      {{- $line = replaceRE `^\d{1,2}[.、]\s*` "" $line -}}
+      {{- if and $line (ne $line $page.Title) (not (findRE `^(?:转载|转自)?《[^》]+》$|^(?:图片来源|原文链接|链接|图\s*\d+)[：:]?$` $line)) -}}
+        {{- /* Isolated short labels in image posts are usually captions.
+               If the entire post is short, keep its words as a fallback. */ -}}
+        {{- if or (ge (strings.CountRunes $line) 13) (findRE `[。！？!?；…]` $line) -}}
+          {{- $lines = $lines | append $line -}}
+        {{- else -}}
+          {{- $short = $short | append $line -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if ge (strings.CountRunes (delimit $lines " ")) $limit }}{{ break }}{{ end -}}
+    {{- end -}}
+    {{- $content = delimit ($lines | default $short) " " -}}
+  {{- end -}}
   {{- $text = $content | plainify | replaceRE `\s+` " " | strings.TrimSpace | truncate $limit -}}
 {{- end -}}
 {{- $text -}}

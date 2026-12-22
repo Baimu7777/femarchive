@@ -21,19 +21,38 @@ export function makeQuote(body, start, end) {
     after:body.slice(start + text.length, start + text.length + contextSize)};
 }
 
-export function locateQuote(body, quote) {
-  if (!validQuote(quote)) return -1;
-  let best = -1, bestScore = -1;
-  for (let start = body.indexOf(quote.text); start !== -1; start = body.indexOf(quote.text, start + 1)) {
-    const before = quote.before && body.slice(Math.max(0, start - quote.before.length), start) === quote.before;
-    const after = quote.after && body.slice(start + quote.text.length).startsWith(quote.after);
-    const score = Number(Boolean(before)) + Number(Boolean(after));
-    if (score > bestScore) {
-      bestScore = score;
-      best = start;
-    } else if (score === bestScore) best = -1;
+export function locateQuoteRange(body, quote, appendix = '') {
+  if (!validQuote(quote)) return null;
+  const {text, before, after} = quote;
+  // Old dialog reports sometimes include the related list in their trailing
+  // context. It can confirm a match, but the selection must stay in the body.
+  const source = body + appendix;
+  if (!before.trim() || !after.trim()) {
+    // With no boundary on one side, only an unchanged, unique passage is safe.
+    const original = before + text + after;
+    const exact = source.indexOf(original);
+    const start = exact + before.length;
+    if (exact < 0 || exact !== source.lastIndexOf(original) || start + text.length > body.length) return null;
+    return {start, length:text.length};
   }
-  return best;
+
+  // Check both boundaries even if the old spelling survives in another copy.
+  let match = null;
+  for (let left = body.indexOf(before); left >= 0; left = body.indexOf(before, left + 1)) {
+    const start = left + before.length;
+    const nearby = source.slice(start, start + quoteLimit + after.length);
+    let length = nearby.indexOf(after);
+    if (length < 0) continue;
+    if (nearby.startsWith(text + after)) length = text.length;
+    else if (length !== nearby.lastIndexOf(after)) return null;
+    if (match || start + length > body.length || !nearby.slice(0, length).trim()) return null;
+    match = {start, length};
+  }
+  return match;
+}
+
+export function locateQuote(body, quote) {
+  return locateQuoteRange(body, quote)?.start ?? -1;
 }
 
 const validArea = area => area === 'title' || area === 'body';
@@ -141,7 +160,11 @@ export function mountCorrectionSelection(articleBody, openReport) {
       start.setEnd(range.startContainer, range.startOffset);
       const offset = start.toString().length;
       selectedText = range.toString();
-      selected = makeQuote(body.textContent, offset, offset + selectedText.length);
+      const end = offset + selectedText.length;
+      const related = body === dialogContent && body.querySelector('.publication-term-articles');
+      const content = body.textContent;
+      const bodyEnd = related ? content.length - related.textContent.length : content.length;
+      selected = makeQuote(end <= bodyEnd ? content.slice(0, bodyEnd) : content, offset, end);
       if (!selected) return;
       selectedEditor = dialog?.querySelector('[data-feedback-editor]');
       if (selectedEditor?.dataset.page) {
@@ -190,8 +213,9 @@ export function mountCorrectionSelection(articleBody, openReport) {
     const targetArea = quote.area === 'title' ? document.querySelector('.article-hero__title')
       : quote.area === 'body' ? articleBody : null;
     const body = targetArea || (quote.page ? pageBody : articleBody || pageBody);
-    const start = locateQuote(body.textContent, quote);
-    const range = start >= 0 && rangeAt(body, start, quote.text.length);
+    const related = quote.area === 'body' && document.querySelector('.publication-term-articles');
+    const match = locateQuoteRange(body.textContent, quote, related?.textContent);
+    const range = match && rangeAt(body, match.start, match.length);
     if (!range) {
       notice.textContent = '原文可能已修改，找不到这段引用：' + quote.text;
       notice.hidden = false;

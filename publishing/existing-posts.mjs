@@ -53,14 +53,14 @@ export const existingPosts = {
   },
   "bdb3ee2b-5357-4906-af0f-313223d75deb": {
     "path": "content/posts/01我“不”和我“恰好不”的区别.md",
-    "revision": "5309d124ac6c317e704167011b3ecb46b363789b",
+    "revision": "41c351b6ae82f6a39732363da8d2204a34edf9f8",
     "title": "我“不”和我“恰好不”的区别",
     "section": "posts",
     "slug": "261001"
   },
   "27cfcb88-5698-4092-b836-26abf3271951": {
     "path": "content/posts/02为什么fxy以及反对基于x缘开展创作.md",
-    "revision": "b3a2158d586eb82a1ab8d2659af6438aef1578b8",
+    "revision": "badc803812680ad74d43b19e217ecfa8abdc488c",
     "title": "为什么fxy以及反对基于x缘开展创作",
     "section": "posts",
     "slug": "261002"
@@ -74,28 +74,28 @@ export const existingPosts = {
   },
   "f4a3bbd4-e951-464b-92e5-053c9d5da99f": {
     "path": "content/posts/04自由派如何接管女性解放运动.md",
-    "revision": "1505575c5b7be255af56807b7c60811c5584828f",
+    "revision": "e8a626964930e78d72d9491a2f396ab48c130491",
     "title": "自由派如何接管女性解放运动",
     "section": "posts",
     "slug": "261004"
   },
   "169d9da1-3fda-4ef9-a51f-611f9b8cf45f": {
     "path": "content/posts/05女人的基因遗传霸权与纯雌生殖.md",
-    "revision": "61a84e2b3d075bb4f0a553907cffad6268220d68",
+    "revision": "8f0070999064c007118cf412c566c98c7c989215",
     "title": "女人的基因遗传霸权与纯雌生殖",
     "section": "posts",
     "slug": "261005"
   },
   "b0cb23a5-2505-4595-bdeb-86289e92419b": {
     "path": "content/posts/06男畜大脑萎缩速度比女性更快、萎缩区域更多.md",
-    "revision": "32bdf664d640e52262d6ba867a7b7694910767e8",
-    "title": "男畜大脑萎缩速度比女性更快、萎缩区域更多",
+    "revision": "c1e94b913c2c85553b2cd8e6fa9e05911271d4e2",
+    "title": "与女性相比，男畜出现萎缩的脑区更多，部分脑区萎缩得更快",
     "section": "posts",
     "slug": "261006"
   },
   "190716f2-9072-4913-8a0e-40774511de4f": {
     "path": "content/posts/07长文输出：为什么应该在“反性缘”的基础上强调“反爱情”.md",
-    "revision": "5e8921a8b8eb69db23bbbc34891147c17fef7b27",
+    "revision": "6f9a286330ef9ede282b76a1e3fb869388cfd4fa",
     "title": "长文输出：为什么应该在“反性缘”的基础上强调“反爱情”",
     "section": "posts",
     "slug": "261007"
@@ -158,7 +158,7 @@ export const existingPosts = {
   },
   "70f389cf-b7b5-4c3c-a7b2-b7e691bab5e4": {
     "path": "content/posts/16停止对我评头论足.md",
-    "revision": "05a10b1b64f5155c6ddaf0c5bb4f8bad4aa4dd7e",
+    "revision": "4f7883a629464458fddbe6f3e17e73133dda26ec",
     "title": "停止对我评头论足",
     "section": "posts",
     "slug": "261016"
@@ -193,7 +193,7 @@ export const existingPosts = {
   },
   "617a61e0-0ef4-47ce-93ef-71796b3f5970": {
     "path": "content/posts/21如何看待女权KOL.md",
-    "revision": "ae3144170a9837fce383d7deee529a58e6f31006",
+    "revision": "46649d0857892135017be28e9e70e7f0700c4d26",
     "title": "如何看待女权KOL",
     "section": "posts",
     "slug": "261021"
@@ -207,28 +207,28 @@ export const existingPosts = {
   },
   "8621f2dc-5b66-4cf4-b669-376d6134f469": {
     "path": "content/posts/23Redstockings manifesto 红袜子宣言.md",
-    "revision": "aa1f3892039327a54b0d63d84770e9e8b562e03a",
+    "revision": "09c73712131c75652b88b4751399895fe32eb70d",
     "title": "Redstockings manifesto 红袜子宣言",
     "section": "posts",
     "slug": "261023"
   },
   "6ac2fd2c-e1f2-4da6-b767-8810751c7153": {
     "path": "content/posts/24女本位生物学事实 Gyno-centric Biology.md",
-    "revision": "b310192a76fb1754d4297c69fde2ad057f5e994a",
+    "revision": "2cde358dd59d026c377b337bf000ffce0d2557b3",
     "title": "女本位生物学事实 Gyno-centric Biology",
     "section": "posts",
     "slug": "261024"
   },
   "235220e7-3dbb-4893-b699-bb5c49e90dcb": {
     "path": "content/posts/25The Personal Is Political 个人即政治（1969）附导言.md",
-    "revision": "11327c685a414b1161babb155005e7e652a4e217",
+    "revision": "31240b4dbf7fa630a759f22f614f9ec0fbd26312",
     "title": "The Personal Is Political 个人即政治（1969）附导言",
     "section": "posts",
     "slug": "261025"
   },
   "11a349e2-63ea-4255-be6b-ee521726a6c2": {
     "path": "content/posts/261041.md",
-    "revision": "47c4b78636c7a816b9a009f3e82e03ec9ba4d02b",
+    "revision": "1c2f2705615ca3413e7f73db82028ac7dd77c299",
     "title": "女权纲领图修改",
     "section": "posts",
     "slug": "261041"
@@ -242,7 +242,7 @@ export const existingPosts = {
   },
   "2087053f-9241-4a98-bac6-2dc3d5c3b274": {
     "path": "content/posts/261047.md",
-    "revision": "ee195c63a4471e5bbacb0a6bead5d48afc7552f1",
+    "revision": "34e24a95f579febf553264475324500d9470f370",
     "title": "流汗黄豆之女人别读伍尔夫",
     "section": "posts",
     "slug": "261047"
@@ -277,14 +277,14 @@ export const existingPosts = {
   },
   "5ab31f9f-7fdf-4f5a-b996-e4840c8beda4": {
     "path": "content/posts/261052.md",
-    "revision": "5246ad7a89a9720c8b03661ae485359af6758d95",
+    "revision": "d8c5862bde7cffc2aead4ec78a36e8bb55219a5b",
     "title": "西方女权运动衰落的原因",
     "section": "posts",
     "slug": "261052"
   },
   "ce412359-8feb-47c5-a77e-28e3e8cfd042": {
     "path": "content/posts/26女性研究还是女性解放研究.md",
-    "revision": "bc958af31d3bc147cf3b3c703cbb2b78557fc6e9",
+    "revision": "fdd6eb03d600538f9f2e22802ac0354da7302999",
     "title": "WOMEN'S STUDIES OR WOMEN'S LIBERATION STUDIES?  女性研究还是女性解放研究（1991）",
     "section": "posts",
     "slug": "261026"
@@ -305,35 +305,35 @@ export const existingPosts = {
   },
   "a6e9e683-b040-4694-958a-ac65afd978bb": {
     "path": "content/posts/29The Tyranny of Structurelessness（1970）无架构的暴政.md",
-    "revision": "104f8e0af97fdeaf8981e3104a8077d543f4aaf4",
+    "revision": "4faa7c150472e3a98220c984d93e4dfb9c87b75c",
     "title": "The Tyranny of Structurelessness（1970）无架构的暴政",
     "section": "posts",
     "slug": "261029"
   },
   "8251712d-ab48-4c4d-a634-ad0434aef585": {
     "path": "content/posts/30反性缘与生育权柄.md",
-    "revision": "4353f40cf8c842e258c4f18e1c9e53850b823ce3",
+    "revision": "2aeacb7d8b7fe5c252bee3bd7787e4c8c4073dc0",
     "title": "反性缘与生育权柄",
     "section": "posts",
     "slug": "261030"
   },
   "175f514f-98b6-4188-b92f-44240b2736b6": {
     "path": "content/posts/31心理咨询如何消解激进女权主义的实践.md",
-    "revision": "0fc9474f5b2765ce7f698b2fd81666471e8018e5",
+    "revision": "26373e44c9883631390207f5b2929eae2bf7c323",
     "title": "Therapy and How it Undermines the Practice of Radical Feminism 心理咨询如何消解激进女权主义的实践",
     "section": "posts",
     "slug": "261031"
   },
   "977f9259-2927-4137-9093-d9544ea640f6": {
     "path": "content/posts/32男社文愚：矮化的女人和人格化的物.md",
-    "revision": "b14cb366c45227f50b712328167ed5939fdc2ec2",
+    "revision": "f1495883f032361c0dc6c147fedcf35dbb9d5735",
     "title": "男社文愚：矨化的女人和人格化的物",
     "section": "posts",
     "slug": "261032"
   },
   "187e2f30-c1fb-49af-b0d1-227bb3217a0d": {
     "path": "content/posts/33理想社会中存在ASD吗：孤独症谱系诊断.md",
-    "revision": "b163feac8a131138d2a44a0c399b9b9eae23e02a",
+    "revision": "01a15481e979ee2fdfde9f648eceae2c8914038c",
     "title": "理想社会中存在ASD吗：孤独症谱系诊断",
     "section": "posts",
     "slug": "261033"
@@ -347,14 +347,14 @@ export const existingPosts = {
   },
   "1ac5d0b7-46a2-407b-915b-cf9939f9211c": {
     "path": "content/posts/35字词整理.md",
-    "revision": "bd52f6e8ce90da4cebb2884cda2e7d8ea229c7af",
+    "revision": "50e73cbc93bcb9d993bc16dd78d95fed1a24838d",
     "title": "字词整理",
     "section": "posts",
     "slug": "261035"
   },
   "c0943ef2-69b5-4ee4-bfb1-3b499555f7a4": {
     "path": "content/posts/36子宫？卵巢？朔体，卵腺。.md",
-    "revision": "d95a58cd4bb05643dea4ffb87969e6651dd497cb",
+    "revision": "7899c6efc7d06c6d5c0ae7f18ed43684e4e085cb",
     "title": "子宫？卵巢？朔体，卵腺。",
     "section": "posts",
     "slug": "261036"
