@@ -198,14 +198,19 @@ function Get-TopicTextInfo {
   )
 
   $segments = New-Object System.Collections.Generic.List[string]
+  $pageStarts = New-Object System.Collections.Generic.List[int]
+  $nextStart = 0
   $createdAt = ''
   $activityMoments = New-Object System.Collections.Generic.List[datetime]
 
   foreach ($pageFile in $PageFiles) {
     $pageInfo = Get-PageTextInfo -Html (Get-Content -LiteralPath $pageFile.FullName -Encoding UTF8 -Raw)
 
+    # .NET and JS both count UTF-16 units. Include the space joining pages.
+    [void]$pageStarts.Add($nextStart)
     if ($pageInfo.text) {
       [void]$segments.Add([string]$pageInfo.text)
+      $nextStart += ([string]$pageInfo.text).Length + 1
     }
 
     if (-not $createdAt -and $pageInfo.createdAt) {
@@ -242,6 +247,7 @@ function Get-TopicTextInfo {
   return [PSCustomObject]@{
     summary = $summary
     content = $content
+    pageStarts = $pageStarts.ToArray()
     createdAt = $createdAt
     latestActivity = $latestActivity
   }
@@ -503,7 +509,7 @@ try {
       }
     }
 
-    $items += [ordered]@{
+    $item = [ordered]@{
       topicId = $topicId
       title = [string]$meta.title
       series = Get-TopicSeries -Title ([string]$meta.title)
@@ -519,6 +525,10 @@ try {
       lastActivityAt = $lastActivityIso
       lastActivityAtDisplay = $lastActivityDisplay
     }
+    if ($summaryInfo.pageStarts.Count -gt 1) {
+      $item['pageStarts'] = $summaryInfo.pageStarts
+    }
+    $items += $item
   }
 
   $sortedItems = $items | Sort-Object `

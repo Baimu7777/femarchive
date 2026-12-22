@@ -22,3 +22,12 @@ body > div:first-child > a {
     margin-left: 0 !important;
   }
 }
+
+mark[data-search-hit] {
+  color: #23231b;
+  background-color: #f6e497;
+}
+::highlight(search-hit) {
+  color: #23231b;
+  background-color: #f6e497;
+}

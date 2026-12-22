@@ -4,7 +4,7 @@
 export const existingPosts = {
   "b0cf4e3a-b455-4228-9df9-65475121dfc1": {
     "path": "content/news/01-0224.md",
-    "revision": "b74f1622e8f06f3c2bf09114b5630adda92b7255",
+    "revision": "1a0c5c85cdb7430f5c96189ad096ac1225cc9948",
     "title": "一点点资助男童买漫画",
     "section": "news",
     "slug": "262001"
@@ -46,7 +46,7 @@ export const existingPosts = {
   },
   "d741a3ec-2fec-4bc8-a71b-6f3eb9c6e9f7": {
     "path": "content/news/07-0326.md",
-    "revision": "5eb96df2b3026e3f852b8278cf2f226fa8bc2323",
+    "revision": "82a4e3bf3a96e8a2b73c53b15c9b38f2afb4e37a",
     "title": "国际奥委会明确女子项目将仅限“生理女性”参赛",
     "section": "news",
     "slug": "262007"
@@ -74,7 +74,7 @@ export const existingPosts = {
   },
   "f4a3bbd4-e951-464b-92e5-053c9d5da99f": {
     "path": "content/posts/04自由派如何接管女性解放运动.md",
-    "revision": "e8a626964930e78d72d9491a2f396ab48c130491",
+    "revision": "72f2faa310eff5eba13e6ea53569eaa0f7a6131a",
     "title": "自由派如何接管女性解放运动",
     "section": "posts",
     "slug": "261004"
@@ -95,7 +95,7 @@ export const existingPosts = {
   },
   "190716f2-9072-4913-8a0e-40774511de4f": {
     "path": "content/posts/07长文输出：为什么应该在“反性缘”的基础上强调“反爱情”.md",
-    "revision": "6f9a286330ef9ede282b76a1e3fb869388cfd4fa",
+    "revision": "8355ee492b7a6a42a11cd36c6958716c3d6df815",
     "title": "长文输出：为什么应该在“反性缘”的基础上强调“反爱情”",
     "section": "posts",
     "slug": "261007"
@@ -109,21 +109,21 @@ export const existingPosts = {
   },
   "84f079b2-ecbc-4f97-8015-25d94a878430": {
     "path": "content/posts/09「殙驴」vs「单身狗」：揭穿体制维护者的道德面纱.md",
-    "revision": "107a20b7785b9d7119c54d3613cd524bf47a7e40",
+    "revision": "5c37f61f7b02d31e2ec6a1613d32a950f15baacc",
     "title": "「殙驴」vs「单身狗」：揭穿体制维护者的道德面纱",
     "section": "posts",
     "slug": "261009"
   },
   "18e87365-a579-41bf-af23-1f55a93a524e": {
     "path": "content/posts/10“情绪价值”是宠物经济最大的圈套.md",
-    "revision": "e777cb8aa3a72bd9e51403a41e10eaedfb3328d7",
+    "revision": "d00a338f6a55b603c2c7cd8f8b1b819f75328d34",
     "title": "“情绪价值”是宠物经济最大的圈套",
     "section": "posts",
     "slug": "261010"
   },
   "0048a706-ac2f-4e07-a0de-fc312cb69e76": {
     "path": "content/posts/11女权与动物动保及宠保的关系.md",
-    "revision": "5ddf94328a0c4d0eab030928d625bd12ddca18f6",
+    "revision": "808056d99364ca4e936390f06eb2d1f0b0a93112",
     "title": "女权与动物/动保及宠保的关系",
     "section": "posts",
     "slug": "261011"
@@ -214,14 +214,14 @@ export const existingPosts = {
   },
   "6ac2fd2c-e1f2-4da6-b767-8810751c7153": {
     "path": "content/posts/24女本位生物学事实 Gyno-centric Biology.md",
-    "revision": "2cde358dd59d026c377b337bf000ffce0d2557b3",
+    "revision": "20d6215376c2df00ba94e64b08f96e4d9d23ee9b",
     "title": "女本位生物学事实 Gyno-centric Biology",
     "section": "posts",
     "slug": "261024"
   },
   "235220e7-3dbb-4893-b699-bb5c49e90dcb": {
     "path": "content/posts/25The Personal Is Political 个人即政治（1969）附导言.md",
-    "revision": "31240b4dbf7fa630a759f22f614f9ec0fbd26312",
+    "revision": "e7afa3523b33752c3357d5b3bdfa27c38c47264b",
     "title": "The Personal Is Political 个人即政治（1969）附导言",
     "section": "posts",
     "slug": "261025"
@@ -263,7 +263,7 @@ export const existingPosts = {
   },
   "2e248851-2b23-4ad2-9565-5b88334b3304": {
     "path": "content/posts/261050.md",
-    "revision": "19bc4697d6c3ad21f73726c1ea996f009ea4ee40",
+    "revision": "c9866b27e1e8463500196d79c0494efce7323fb9",
     "title": "关于“爱女”运用",
     "section": "posts",
     "slug": "261050"
@@ -284,14 +284,14 @@ export const existingPosts = {
   },
   "ce412359-8feb-47c5-a77e-28e3e8cfd042": {
     "path": "content/posts/26女性研究还是女性解放研究.md",
-    "revision": "fdd6eb03d600538f9f2e22802ac0354da7302999",
+    "revision": "379751e8e3de37178dd8e94efd6e007adb00d15b",
     "title": "WOMEN'S STUDIES OR WOMEN'S LIBERATION STUDIES?  女性研究还是女性解放研究（1991）",
     "section": "posts",
     "slug": "261026"
   },
   "c78a56bd-8c50-4bb9-8aaa-47044591c33d": {
     "path": "content/posts/27女性的定义是什么.md",
-    "revision": "3042c4070e64bed38b636f3a0220cc4feabd517c",
+    "revision": "bc2ee09eed0148a12b30032f99c2d034e82b1ef8",
     "title": "女性的定义是什么",
     "section": "posts",
     "slug": "261027"
@@ -319,7 +319,7 @@ export const existingPosts = {
   },
   "175f514f-98b6-4188-b92f-44240b2736b6": {
     "path": "content/posts/31心理咨询如何消解激进女权主义的实践.md",
-    "revision": "26373e44c9883631390207f5b2929eae2bf7c323",
+    "revision": "681c0980d0729ac24eb91da75c78e78d3f31bf2d",
     "title": "Therapy and How it Undermines the Practice of Radical Feminism 心理咨询如何消解激进女权主义的实践",
     "section": "posts",
     "slug": "261031"
@@ -333,7 +333,7 @@ export const existingPosts = {
   },
   "187e2f30-c1fb-49af-b0d1-227bb3217a0d": {
     "path": "content/posts/33理想社会中存在ASD吗：孤独症谱系诊断.md",
-    "revision": "01a15481e979ee2fdfde9f648eceae2c8914038c",
+    "revision": "a9e7c19dfd070f71c0ef39d90b105386534c2072",
     "title": "理想社会中存在ASD吗：孤独症谱系诊断",
     "section": "posts",
     "slug": "261033"
@@ -347,7 +347,7 @@ export const existingPosts = {
   },
   "1ac5d0b7-46a2-407b-915b-cf9939f9211c": {
     "path": "content/posts/35字词整理.md",
-    "revision": "50e73cbc93bcb9d993bc16dd78d95fed1a24838d",
+    "revision": "df86c0f9cc5958fdd62a096c889fb51fab635ef8",
     "title": "字词整理",
     "section": "posts",
     "slug": "261035"
@@ -368,14 +368,14 @@ export const existingPosts = {
   },
   "737ff6f8-5745-4a78-ae19-682a6aee8af3": {
     "path": "content/posts/38参与制作汉化后的心得.md",
-    "revision": "d2d2ff85d23e4da4c0e55e6696db57e98b3c1f45",
+    "revision": "c5063337e6f0fd0fa1bc6bc077465bdf39266039",
     "title": "参与制作汉化后的心得",
     "section": "posts",
     "slug": "261038"
   },
   "cd923618-b16c-4c06-8e44-da36e633db55": {
     "path": "content/posts/39各位觉得阴蒂还有什么用处.md",
-    "revision": "2cb7f0041c21f6fd11078e6f31b6418a7b26b71e",
+    "revision": "0003d66378916074ebafa7b07dad9ab17429aa4e",
     "title": "各位觉得阴蒂还有什么用处",
     "section": "posts",
     "slug": "261039"

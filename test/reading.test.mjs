@@ -35,12 +35,35 @@ test('display excerpts skip bare links, captions and imported replies and leave 
   article('5','categories: [Herstory]\ndraft: true');
   article('6','categories: [女思女论]','![不该进入摘要的图片说明](/images/sample.png)\n\n正文从这句话开始，图片标记不得出现在文章摘要。');
   article('7','categories: [女思女论]', '例子中含有 &quot;英文引号&quot; &amp; 符号。');
+  article('9','categories: [女思女论]', "Women&#39;s rights, &amp; the literal text &amp;quot;.");
+  mkdirSync(join(dir,'layouts/shortcodes'));
+  for (const name of ['card','quote','quote-center','commentsection']) {
+    const file = 'layouts/shortcodes/'+name+'.html';
+    copyFileSync(file,join(dir,file));
+  }
+  article('8','categories: [女思女论]', [
+    '{{< card >}}The Establishment went right-wing, and the backlash came.{{< /card >}}',
+    '这是译文，列表仍然显示原来的中文摘要。',
+    '{{< quote >}}Original &amp; quoted words{{< /quote >}}',
+    '{{< quote-center >}}A second quotation{{< /quote-center >}}',
+    '{{< commentsection >}}',
+    '{{< card >}}Comment in the same layout{{< /card >}}',
+    'An existing searchable appendix follows the discussion.',
+  ].join('\n\n'));
   execFileSync('hugo',['--quiet'],{cwd:dir});
   const index = JSON.parse(readFileSync(join(dir, 'public/index.json'), 'utf8'));
   const getPost = id => index.find(item => item.url === '/posts/' + id + '/');
   assert.equal(getPost(1).preview, '这里是文章开头。接着是下一句。');
+  assert.equal(getPost(8).preview,'这是译文，列表仍然显示原来的中文摘要。');
+  assert.match(getPost(8).content,/The Establishment went right-wing/);
+  assert.match(getPost(8).content,/Original & quoted words/);
+  assert.match(getPost(8).content,/A second quotation/);
+  assert.doesNotMatch(getPost(8).content,/Comment in the same layout/);
+  assert.match(getPost(8).content,/existing searchable appendix/);
   assert.match(getPost(1).content, /https:\/\/example\.test\//);
   assert.equal(getPost(7).preview, '例子中含有 "英文引号" & 符号。');
+  assert.equal(getPost(7).summary, getPost(7).preview);
+  assert.equal(getPost(9).summary, "Women's rights, & the literal text &quot;.");
   const read = id => readFileSync(join(dir,'public/posts/' + id + '/index.html'),'utf8');
   const imagePost = read(6);
   assert.match(imagePost, /<aside>正文从这句话开始，图片标记不得出现在文章摘要。<\/aside>/);

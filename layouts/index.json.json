@@ -11,20 +11,30 @@
 {{- $entries := slice -}}
 {{- range $page := $pages -}}
   {{- $section := $page.Section | default "pages" -}}
+  {{- /* Cards and quotes in the body may contain the original text of a
+        translation. Keep the old exclusions only in imported discussions. */ -}}
   {{- $content := $page.Content -}}
-  {{- $content = replaceRE `(?is)<div class="mycard"[^>]*>.*?</div>\s*</div>` "" $content -}}
-  {{- $content = replaceRE `(?is)<blockquote[^>]*class="[^"]*\bquote\b[^"]*"[^>]*>.*?</blockquote>` "" $content -}}
-  {{- $content = replaceRE `(?is)<blockquote[^>]*class="[^"]*\bquote-center\b[^"]*"[^>]*>.*?</blockquote>` "" $content -}}
+  {{- with findRE `(?is)<(?:p|div)\b[^>]*class="[^"]*\bdouban-comments-title\b[^"]*".*$` $content 1 -}}
+    {{- $discussion := index . 0 -}}
+    {{- $body := strings.TrimSuffix $discussion $content -}}
+    {{- $discussion = replaceRE `(?is)<div class="mycard"[^>]*>.*?</div>\s*</div>` "" $discussion -}}
+    {{- $discussion = replaceRE `(?is)<blockquote[^>]*class="[^"]*\bquote\b[^"]*"[^>]*>.*?</blockquote>` "" $discussion -}}
+    {{- $content = print $body $discussion -}}
+  {{- end -}}
   {{- $authorRaw := $page.Params.author | default site.Params.author.name | default "" -}}
   {{- $authorText := replaceRE `^\[([^\]]+)\]\(([^)]+)\)$` `$1` $authorRaw -}}
   {{- $date := "" -}}
   {{- if not $page.Date.IsZero -}}{{- $date = $page.Date.Format "2006.01.02" -}}{{- end -}}
+  {{- /* The long summary passes through both source HTML and the HTML
+        partial. Decode each once so the index contains the displayed text. */ -}}
+  {{- $summary := partial "preview-text.html" (dict "page" $page "limit" 10000) | htmlUnescape -}}
+  {{- if not $page.Description -}}{{- $summary = $summary | htmlUnescape -}}{{- end -}}
   {{- $entry := dict
     "title" $page.Title "url" $page.RelPermalink "section" $section "type" (index $types $section)
     "author" $authorText "date" $date "commentPath" ($page.Params.comment_path | default $page.RelPermalink)
     "aliases" ($page.Params.aliases | default (slice)) "description" ($page.Description | default "" | plainify)
-    "summary" (partial "preview-text.html" (dict "page" $page "limit" 10000))
-    "content" ($content | plainify | replaceRE `\s+` " " | strings.TrimSpace)
+    "summary" $summary
+    "content" ($content | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace)
     "readingCategories" (partial "reading-categories.html" $page)
     "categories" (default (slice) $page.Params.categories) "tags" (partial "publication-tags.html" $page) -}}
   {{- with $page.Params.history_id -}}{{- $entry = merge $entry (dict "historyId" .) -}}{{- end -}}
@@ -36,10 +46,12 @@
 {{- end -}}
 {{- range site.Data.allsis.items -}}
   {{- if and (findRE `^/allsis/topics/[0-9]+/([0-9]+/)?$` .localUrl) (fileExists (printf "static%sindex.html" .localUrl)) -}}
-    {{- $entries = $entries | append (dict "title" .title "url" .localUrl
+    {{- $archive := dict "title" .title "url" .localUrl
       "section" "allsis" "type" "作品存档" "date" (.createdAtDisplay | default .savedAtDisplay)
       "summary" .summary "content" (.content | default .summary | plainify | replaceRE `\s+` " " | strings.TrimSpace)
-      "categories" (slice .series)) -}}
+      "categories" (slice .series) -}}
+    {{- with .pageStarts -}}{{- $archive = merge $archive (dict "pageStarts" .) -}}{{- end -}}
+    {{- $entries = $entries | append $archive -}}
   {{- end -}}
 {{- end -}}
 {{- $entries | jsonify -}}

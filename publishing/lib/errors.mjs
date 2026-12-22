@@ -24,6 +24,8 @@ const reasons = new Set([
 const unavailableReasons = new Set([
   'GITHUB_AUTH', 'GITHUB_READ_DENIED', 'GITHUB_WRITE_DENIED', 'GITHUB_RATE_LIMIT',
   'GITHUB_BRANCH_UNAVAILABLE', 'GITHUB_UNAVAILABLE',
+  'R2_AUTH', 'R2_SIGNATURE', 'R2_READ_DENIED', 'R2_WRITE_DENIED', 'R2_BUCKET_MISSING',
+  'R2_RATE_LIMIT', 'R2_TIMEOUT', 'R2_CONNECTION', 'R2_UNAVAILABLE', 'R2_RECORD_INVALID',
 ]);
 const position = value => Number.isInteger(value) && value >= 0 && value < 20;
 export function fail(status = 400, reason, item) { throw Object.assign(new Error(errors[status][0]), { status, reason, item }); }

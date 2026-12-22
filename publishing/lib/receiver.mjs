@@ -63,7 +63,7 @@ async function limitedBody(request, limit) {
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
-  if (!size) fail();
+  if (!size && limit > 0) fail();
   return Buffer.concat(chunks, size);
 }
 const validToken = token => typeof token === 'string' && /^[A-Za-z0-9_-]{32,256}$/.test(token);
@@ -611,8 +611,17 @@ export function createReceiver({ token, repository, receipts, catalog, importedA
       await authenticate(request);
       const params = new URL(request.url).searchParams, operation = params.get('operation');
       const allowed = operation === 'article' ? ['operation', 'articleId', 'section'] : ['operation'];
-      if ([...params.keys()].some(k => !allowed.includes(k) || params.getAll(k).length !== 1) || !['catalog', 'terms', 'term-titles', 'articles', 'article', 'asset', 'asset-batch', 'publish', 'publish-batch', 'delete', 'release'].includes(operation)) fail();
+      if ([...params.keys()].some(k => !allowed.includes(k) || params.getAll(k).length !== 1) || !['catalog', 'terms', 'term-titles', 'articles', 'article', 'check-receipts', 'asset', 'asset-batch', 'publish', 'publish-batch', 'delete', 'release'].includes(operation)) fail();
       if (request.method !== (['catalog', 'terms', 'term-titles', 'articles', 'article'].includes(operation) ? 'GET' : 'POST')) fail(405);
+      if (operation === 'check-receipts') {
+        if (request.headers.get('x-publishing-check') !== 'receipts') fail();
+        // An empty POST may arrive with a zero-length stream instead of null.
+        if (request.body) {
+          try { await limitedBody(request, 0); } catch { fail(); }
+        }
+        await receipts.check();
+        return response({ receipts: 'ok' });
+      }
       // Keep all files in this read at the same revision, including unreleased
       // publications. A list with all public numbers needs no repository lookup.
       let head;

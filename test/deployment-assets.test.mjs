@@ -30,7 +30,9 @@ test('archived posts get title and navigation styles once without altering their
   const page = '<html><head><title>测试</title></head><body><h1>长标题</h1><a href="/allsis/">返回文库</a></body></html>';
   const updated = styleArchiveTopic(page);
   assert.match(updated, /<style id="allsis-topic-layout">[\s\S]*overflow-wrap: anywhere;[\s\S]*<\/style>\s*<\/head>/);
-  assert.equal(updated.replace(/<style id="allsis-topic-layout">[\s\S]*?<\/style>\s*/, ''), page);
+  const search = /<script type="module" src="\/js\/search-hit\.js\?v=[a-f0-9]+"><\/script>/;
+  assert.match(updated, search);
+  assert.equal(updated.replace(search, '').replace(/<style id="allsis-topic-layout">[\s\S]*?<\/style>\s*/, ''), page);
   assert.equal(styleArchiveTopic(updated), updated);
   assert.equal(styleArchiveTopic('<p>片段</p>'), '<p>片段</p>');
 });

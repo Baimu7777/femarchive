@@ -37,6 +37,9 @@
 <script src="{{ "js/site.js" | relURL }}?v={{ readFile "static/js/site.js" | md5 }}" defer></script>
 <script src="{{ "js/code-copy.js" | relURL }}?v={{ readFile "static/js/code-copy.js" | md5 }}" defer></script>
 <script src="{{ "js/lexicon-peek.js" | relURL }}?v={{ readFile "static/js/lexicon-peek.js" | md5 }}" defer data-lexicon-index="{{ "lexicon/index.json" | relURL }}"></script>
+  {{ if .IsPage }}
+    <script type="module" src="{{ "js/search-hit.js" | relURL }}?v={{ readFile "static/js/search-hit.js" | md5 }}"></script>
+  {{ end }}
   <script type="module" src="{{ "/js/feedback.js" | relURL }}?v={{ readFile "static/js/feedback.js" | md5 }}"></script>
   {{ block "scripts" . }}{{ end }}
 

@@ -16,7 +16,12 @@ function originalRange(text, folded, start, end) {
   return [from ?? start, text.length];
 }
 
-function highlight(text, words) {
+// Link the original spelling and its context, never the reader's raw query.
+// The offset breaks ties when the same phrase and surroundings repeat.
+function highlight({source, url, description}, words, offset, limit) {
+  const text = source.slice(offset, limit);
+  const local = /^\/(?:[\w-]+\/)+$/.test(url);
+  const prior = local ? source.slice(0, offset).replace(/\s/g, '').length : 0;
   const folded = fold(text);
   const spans = [];
   for (const word of words) {
@@ -31,10 +36,50 @@ function highlight(text, words) {
   let cursor = 0;
   for (const [start, end] of spans) {
     if (end <= cursor) continue;
-    html += escapeText(text.slice(cursor, start)) + '<mark>' + escapeText(text.slice(Math.max(cursor, start), end)) + '</mark>';
+    const from = Math.max(cursor, start);
+    const hit = text.slice(from, end);
+    const mark = '<mark>' + escapeText(hit) + '</mark>';
+    html += escapeText(text.slice(cursor, from));
+    if (local) {
+      const target = {
+        text: hit,
+        before: source.slice(Math.max(0, offset + from - 32), offset + from),
+        after: source.slice(offset + end, offset + end + 32),
+        at: prior + text.slice(0, from).replace(/\s/g, '').length,
+        description,
+      };
+      const href = url + '#search-hit=' + encodeURIComponent(JSON.stringify(target));
+      html += '<a class="search-hit" href="' + href + '" title="定位到原文">' + mark + '</a>';
+    } else {
+      html += mark;
+    }
     cursor = end;
   }
   return html + escapeText(text.slice(cursor));
+}
+
+const bodyText = item => item.content || (item.description ? '' : item.summary);
+
+// Keep the result and its title on page 1, but build each hit from the
+// same page (and text) as its destination. No URLs are read from offsets.
+function passages(item) {
+  const {url, description, pageStarts} = item;
+  const result = [];
+  if (description) result.push({source:description, url, description:true});
+  const source = bodyText(item);
+  if (!source) return result;
+  if (item.section === 'allsis' && /^\/allsis\/topics\/\d+\/1\/$/.test(url) &&
+      Array.isArray(pageStarts) && pageStarts[0] === 0 &&
+      pageStarts.every((n,i) => Number.isSafeInteger(n) && n <= source.length + 1 &&
+        (!i || n >= pageStarts[i-1]))) {
+    pageStarts.forEach((start, i) => {
+      const text = source.slice(start, pageStarts[i+1]).trim();
+      if (text) result.push({source:text, url:url.slice(0,-2) + (i+1) + '/'});
+    });
+  } else {
+    result.push({source,url});
+  }
+  return result;
 }
 
 // Site search and filtered archives must use the same matching rules.
@@ -58,38 +103,56 @@ export function createSearch(query) {
         groups[1].push(item);
         continue;
       }
-      // Some generated summaries are almost the entire article.
-      const details = [names, item.description, item.summary?.slice(0, previewLength),
+      const details = [names, item.description,
         ...(item.readingCategories || item.categories || []), ...(item.tags || [])].join(' ');
-      if (matches(fold(details))) groups[2].push(item);
-      else if (matches(fold([details, item.author, item.summary, item.content].join(' ')))) groups[3].push(item);
+      if (matches(fold(details))) {
+        groups[2].push(item);
+      } else if (matches(fold([details, item.author, bodyText(item)].join(' ')))) {
+        // Old cached summaries may contain HTML entities. Only use them to
+        // rank an already verified result, never to manufacture a match.
+        const inSummary = item.summary && matches(fold(details + ' ' + item.summary.slice(0, previewLength)));
+        groups[inSummary ? 2 : 3].push(item);
+      }
     }
     return groups.flat();
   }
 
   function excerpt(item) {
     const intro = item.preview ?? (item.description || item.summary || item.content || '');
-    if (item.preview != null && matches(fold([item.title, ...(item.aliases || [])].join(' ')))) {
-      return highlight(intro, words);
-    }
-    for (const text of new Set([intro, item.content, item.summary])) {
-      if (!text) continue;
-      const lower = fold(text);
-      let index = Infinity;
+    // Use previews only for display. Truncated text and encoded entities
+    // cannot reliably identify a position in the original document.
+    let first;
+    for (const passage of passages(item)) {
+      if (!phrase) break;
+      const lower = fold(passage.source);
+      const exact = lower.indexOf(phrase);
+      if (exact >= 0) return snippet(passage, lower, exact, phrase, [phrase]);
+      if (first) continue;
       for (const word of words) {
-        const position = lower.indexOf(word);
-        if (position >= 0) index = Math.min(index, position);
+        const index = lower.indexOf(word);
+        if (index >= 0 && (!first || index < first.index)) first = {passage, lower, index, word};
       }
-      if (!Number.isFinite(index)) continue;
-      const [at] = originalRange(text, lower, index, index + 1);
-      // Keep the first hit in view even when a phone clips the last lines.
-      let start = Math.max(0, at - 26);
-      if (/[\uDC00-\uDFFF]/.test(text[start])) start--;
-      let end = start + previewLength;
-      if (/[\uDC00-\uDFFF]/.test(text[end])) end++;
-      return (start ? '…' : '') + highlight(text.slice(start, end), words) + (end < text.length ? '…' : '');
     }
+    if (first) return snippet(first.passage, first.lower, first.index, first.word, words);
     return escapeText(intro.slice(0, previewLength));
+  }
+
+  function snippet(passage, lower, index, word, terms) {
+    const text = passage.source;
+    // Reserve room for the match before adding any surrounding text.
+    const [at, until] = originalRange(text, lower, index, index + word.length);
+    const available = Math.max(0, previewLength - (until - at));
+    let start = Math.max(0, at - Math.min(26, available));
+    if (/[\uDC00-\uDFFF]/.test(text[start])) start--;
+    let end = Math.max(until, start + previewLength);
+    // Section searches also accept pastes longer than a link can carry.
+    if (until - at > 300) {
+      end = at + 300;
+      if (/[\uDC00-\uDFFF]/.test(text[end])) end--;
+      terms = [fold(text.slice(at, end))];
+    }
+    if (/[\uDC00-\uDFFF]/.test(text[end])) end++;
+    return (start ? '…' : '') + highlight(passage, terms, start, end) + (end < text.length ? '…' : '');
   }
 
   return { rank, excerpt };

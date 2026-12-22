@@ -91,7 +91,7 @@
 
     return `
       <article class="archive-card archive-card--search">
-        <a class="archive-card__inner" href="${escapeHtml(item.url)}" aria-label="阅读：${escapeHtml(item.title)}">
+        <div class="archive-card__inner">
           <div class="archive-card__head">
             ${buildChipRow(item)}
             <div class="archive-card__meta">
@@ -99,7 +99,7 @@
               <span>${escapeHtml(author)}</span>
             </div>
           </div>
-          <h3 class="archive-card__title">${escapeHtml(item.title)}</h3>
+          <h3 class="archive-card__title"><a class="archive-card__read" href="${escapeHtml(item.url)}" aria-label="阅读：${escapeHtml(item.title)}">${escapeHtml(item.title)}</a></h3>
           <p class="archive-card__summary">${search.excerpt(item)}</p>
           <div class="archive-card__foot">
             <div class="archive-card__foot-left">
@@ -110,7 +110,7 @@
               <span class="archive-card__more">阅读全文 →</span>
             </div>
           </div>
-        </a>
+        </div>
       </article>
     `;
   };

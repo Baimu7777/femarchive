@@ -41,8 +41,8 @@
   let searchAttempts = 0;
   const loadLibrarySearch = () => {
     if (!searchTools) {
-      const suffix = searchAttempts ? '?retry=' + searchAttempts : '';
-      searchTools = import('/js/search-tools.js' + suffix).catch(cause => {
+      const suffix = searchAttempts ? '&retry=' + searchAttempts : '';
+      searchTools = import('/js/search-tools.js?v=4' + suffix).catch(cause => {
         searchTools = null;
         searchAttempts++;
         const error = new Error('Search tools unavailable', { cause });
@@ -313,7 +313,8 @@
       const badge = event.target.closest('.comment-unread-badge:not([hidden])');
       if (!badge) return;
       const target = replyBadgeTargets.get(badge);
-      const href = badge.closest('.archive-card__inner')?.href || target?.dataset.articleUrl;
+      const card = badge.closest('.archive-card__inner');
+      const href = card?.href || card?.querySelector('.archive-card__read')?.href || target?.dataset.articleUrl;
       if (!href) return;
 
       event.preventDefault();
@@ -544,7 +545,7 @@
           ...categoriesFor(item),
           ...(item.tags || []),
         ].join(' '))}">
-          <a class="archive-card__inner" href="${escapeHtml(item.url)}" aria-label="阅读：${escapeHtml(item.title)}">
+          <div class="archive-card__inner">
             <div class="archive-card__head">
               ${!directory && categories ? `<div class="archive-chip-row">${categories}</div>` : ''}
               <div class="archive-card__meta">
@@ -553,7 +554,7 @@
                   : `<span>${date}</span><span>${author}</span>`}
               </div>
             </div>
-            <h3 class="archive-card__title">${escapeHtml(item.title)}</h3>
+            <h3 class="archive-card__title"><a class="archive-card__read" href="${escapeHtml(item.url)}" aria-label="阅读：${escapeHtml(item.title)}">${escapeHtml(item.title)}</a></h3>
             ${directory && (categories || tags) ? `<div class="archive-chip-row archive-card__tags">${categories}${tags}</div>` : ''}
             <p class="archive-card__summary">${search ? search.excerpt(item) : escapeHtml(summary)}</p>
             <div class="archive-card__foot">
@@ -564,7 +565,7 @@
                 <span class="archive-card__more">阅读全文 →</span>
               </div>
             </div>
-          </a>
+          </div>
         </article>
       `;
     };

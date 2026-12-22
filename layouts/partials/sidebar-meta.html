@@ -110,6 +110,11 @@
           <span class="sidebar-meta__label">版权说明</span>
           <div class="sidebar-meta__value">{{ . }}</div>
         </div>
+        {{- if eq $.Section "posts" }}
+        <div class="sidebar-meta__note">
+          文库会根据本组立场对本文作适当修改。
+        </div>
+        {{- end }}
       {{ end }}
     </div>
   </section>

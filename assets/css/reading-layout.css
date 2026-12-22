@@ -1330,6 +1330,44 @@
   content: "";
 }
 
+/* The title covers the card. Hits and unread replies have independent targets. */
+.reading-interior .archive-card__read {
+  color: inherit;
+  text-decoration: none;
+}
+.archive-card__read::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.archive-card__inner .search-hit,
+.archive-card__inner .comment-unread-badge {
+  position: relative;
+  z-index: 1;
+}
+/* Clamping a result can hide its only link into the matching passage. */
+.reading-interior :is(.archive-card--search, .is-search-results) .archive-card__summary {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+.reading-interior .archive-card__summary .search-hit {
+  text-decoration: none;
+}
+.search-hit:is(:hover, :focus-visible) mark {
+  text-decoration: underline;
+}
+mark[data-search-hit] {
+  color: #23231b;
+  background-color: #f6e497;
+}
+::highlight(search-hit) {
+  color: #23231b;
+  background-color: #f6e497;
+}
+
 .reading-interior .archive-card__summary mark {
   color: var(--gazette-action);
   background: var(--gazette-tint);

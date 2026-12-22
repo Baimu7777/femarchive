@@ -20,7 +20,13 @@ export function createConfiguredReceiver(env, { fetch: transport = globalThis.fe
     validateGitConfig(config);
     const endpoint = new URL(env.WEBSITE_R2_ENDPOINT);
     if (endpoint.origin !== env.WEBSITE_R2_ENDPOINT || endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password || !/^[a-z0-9-]+\.r2\.cloudflarestorage\.com$/.test(endpoint.hostname) || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(env.WEBSITE_R2_BUCKET)) return () => failure(503);
-    const client = new S3Client({ endpoint: endpoint.origin, region: 'auto', maxAttempts: 1, followRegionRedirects: false, credentials: { accessKeyId: env.WEBSITE_R2_ACCESS_KEY_ID, secretAccessKey: env.WEBSITE_R2_SECRET_ACCESS_KEY }, requestHandler: { connectionTimeout: 5000, requestTimeout: 20000 } });
+    // Keep DNS and TLS on the validated account endpoint. Avoid deriving
+    // another hostname from the bucket name or following a region redirect.
+    const client = new S3Client({
+      endpoint: endpoint.origin, region: 'auto', forcePathStyle: true, maxAttempts: 1, followRegionRedirects: false,
+      credentials: { accessKeyId: env.WEBSITE_R2_ACCESS_KEY_ID.trim(), secretAccessKey: env.WEBSITE_R2_SECRET_ACCESS_KEY.trim() },
+      requestHandler: { connectionTimeout: 5000, requestTimeout: 10000, throwOnRequestTimeout: true },
+    });
     const origins = env.WEBSITE_PUBLISHING_FORUM_ORIGINS;
     if (origins !== undefined && (typeof origins !== 'string' || /[\r\n]/.test(origins))) return () => failure(503);
     const forumOrigins = origins?.split(',').map(origin => origin.trim());

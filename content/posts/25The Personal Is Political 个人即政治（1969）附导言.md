@@ -52,7 +52,7 @@ This was not an unusual reaction to radical feminist ideas in early 1969. WLM gr
 They could sometimes admit that women were oppressed (but only by “the system”) and said that we should have equal pay for equal work, and some other “rights.” But they belittled us no end for trying to bring our so-called “personal problems” into the public arena—especially “all those body issues” like sex, appearance, and abortion. Our demands that men share the housework and childcare were likewise deemed a personal problem between a woman and her individual man. The opposition claimed if women would just “stand up for themselves” and take more responsibility for their own lives, they wouldn’t need to have an independent movement for women’s liberation. What personal initiative wouldn’t solve, they said, “the revolution” would take care of if we would just shut up and do our part. Heaven forbid that we should point out that men benefit from oppressing women.
 {{< /card >}}
 
-牠们有时会承认女性受到压迫，但那只是被“制度”压迫而已。牠们也赞成同工同酬以及其她一些“权利”。然而，对于我们试图将所谓的“个人问题”带入工共讨论领域，牠们总是百般轻视，尤其是关于性、外貌、堕胎等“身体议题”。我们要求蝻性分担家务和育儿责任，也被视为女性与蝻性之间的私人问题。反对者声称，只要女性学会“为自己挺身而出”，对自己的生活多负些责任，就用不着独立的女性解放运动了。牠们说，如果个人主动性无法解决问题，那么未来的“革命”自然会解决一切——前提是女性闭嘴，好好完成自己在革命中的任务。更不用说，当我们指出男性其实从压迫女性中获益时，牠们更是无法容忍。
+牠们有时会承认女性受到压迫，但那只是被“制度”压迫而已。牠们也赞成同工同酬以及其它一些“权利”。然而，对于我们试图将所谓的“个人问题”带入工共讨论领域，牠们总是百般轻视，尤其是关于性、外貌、堕胎等“身体议题”。我们要求蝻性分担家务和育儿责任，也被视为女性与蝻性之间的私人问题。反对者声称，只要女性学会“为自己挺身而出”，对自己的生活多负些责任，就用不着独立的女性解放运动了。牠们说，如果个人主动性无法解决问题，那么未来的“革命”自然会解决一切——前提是女性闭嘴，好好完成自己在革命中的任务。更不用说，当我们指出男性其实从压迫女性中获益时，牠们更是无法容忍。
 
 {{< card >}}
 Recognizing the need to fight male supremacy as a movement instead of blaming the individual woman for her oppression was where the Pro-Woman Line came in. It challenged the old anti-woman line that used spiritual, psychological, metaphysical, and pseudo-historical explanations for women’s oppression with a real, materialist analysis for why women do what we do. (By materialist, I mean in the Marxist materialist (based in reality) sense, not in the “desire for consumer goods” sense.) Taking the position that “women are messed over, not messed up” took the focus off individual struggle and put it on group or class struggle, exposing the necessity for an independent WLM to deal with male supremacy.
@@ -118,7 +118,7 @@ On the second point, I have come to agree with Susan B. Anthony that to be free,
 I wish we could have anticipated all the ways that “The Personal Is Political” and “The Pro-Woman Line” would be revised and misused. Like most of the theory created by the Pro-Woman Line radical feminists, these ideas have been revised or ripped off or even stood on their head and used against their original, radical intent. While it’s necessary that theories take their knocks in the real world, like everything else, many of us have learned that once they leave our hands, they need to be defended against revisionism and misuse.
 {{< /card >}}
 
-我希望当年能够预见《个人即政治》和“亲女性路线”后来会经历的各种修改和误用。与许多激进女性主义理论一样，这些思想被重新解释、被挪用，甚至被彻底颠倒过来，用于反对它们原本激进的目标。理论必须接受现实世界的检验，这是必要的。但正如其她事物一样，我们许多人后来意识到：一旦理论离开创造者之手，它们同样需要被捍卫，以防止修正主义和误用。
+我希望当年能够预见《个人即政治》和“亲女性路线”后来会经历的各种修改和误用。与许多激进女性主义理论一样，这些思想被重新解释、被挪用，甚至被彻底颠倒过来，用于反对它们原本激进的目标。理论必须接受现实世界的检验，这是必要的。但正如其它事物一样，我们许多人后来意识到：一旦理论离开创造者之手，它们同样需要被捍卫，以防止修正主义和误用。
 
 {{< card >}}
 What follows is the original version of “The Personal Is Political” as edited from the memo for the 1970 anthology, *Notes from the Second Year: Women’s Liberation*, edited by Shulamith Firestone and Anne Koedt. *— Carol Hanisch*

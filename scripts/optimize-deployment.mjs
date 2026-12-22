@@ -8,10 +8,12 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Standalone snapshots have their own <head>. Style only the generated copy.
 const topicStyle = readFileSync(new URL('../assets/css/allsis-topic.css', import.meta.url), 'utf8');
+const topicSearch = digest(readFileSync(new URL('../static/js/search-hit.js', import.meta.url)));
 export function styleArchiveTopic(html) {
   const end = html.indexOf('</head>');
   if (end < 0 || html.slice(0, end).includes('id="allsis-topic-layout"')) return html;
-  return html.slice(0, end) + '<style id="allsis-topic-layout">\n' + topicStyle + '</style>\n' + html.slice(end);
+  const search = '<script type="module" src="/js/search-hit.js?v=' + topicSearch + '"></script>';
+  return html.slice(0, end) + search + '<style id="allsis-topic-layout">\n' + topicStyle + '</style>\n' + html.slice(end);
 }
 
 // Keep the original bytes: only remove base64 overhead and repeated copies.

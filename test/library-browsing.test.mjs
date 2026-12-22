@@ -274,3 +274,119 @@ test('paging with a collapsed alphabet brings the results below the sticky heade
   assert.equal(view.rows[0].hidden, false);
   assert.equal(view.rows[30].hidden, true);
 });
+
+test('a complete English phrase in the body takes precedence over an isolated common word in the preview', () => {
+  const passage = 'The Establishment went right-wing';
+  const article = {
+    title: '演讲', preview: 'The introduction came first.',
+    content: 'The opening text. ' + '中文译文。'.repeat(80) + passage + ', and the backlash came.',
+  };
+  const search = createSearch('the   Establishment went RIGHT-wing');
+  assert.deepEqual(search.rank([article]), [article]);
+  const excerpt = search.excerpt(article);
+  assert.ok(excerpt.replace(/<\/?mark>/g, '').includes(passage));
+  assert.match(excerpt, /<mark>[^<]*Establishment/);
+  assert.doesNotMatch(excerpt, /introduction/);
+});
+
+const linksFor = (query, item) => {
+  const html = createSearch(query).excerpt({url:'/posts/123/', ...item});
+  return [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*><mark>(.*?)<\/mark><\/a>/g)]
+    .map(([,href, text]) => ({link: new URL(href,'https://archive.example'), text}));
+};
+
+test('each highlighted occurrence links to its own passage, including repeated sentences', async () => {
+  const item = {content:'第一章。' + '相同'.repeat(70)};
+  const hits = linksFor('相同', item);
+  assert.ok(hits.length >= 40);
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  assert.equal(hits[30].link.pathname, '/posts/123/');
+  assert.notEqual(hits[30].link.hash, hits[31].link.hash);
+  const text = '\n  第一章。\n  ' + '相同'.repeat(70);
+  assert.deepEqual(locateSearchHit(text, hits[30].link.hash), {start:70, end:72});
+  assert.deepEqual(locateSearchHit(text, hits[31].link.hash), {start:72, end:74});
+});
+
+test('the original English match survives split lines and a matching phrase in the introduction', async () => {
+  const phrase = 'The Establishment went right-wing';
+  const hits = linksFor('the  establishment went RIGHT-wing', {
+    preview:'the introduction', content:'English. ' + phrase + '.',
+  });
+  assert.deepEqual(hits.map(v=>v.text), [phrase]);
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  const source = phrase+'. English.\nThe Establishment\n   went right-wing.';
+  const result = locateSearchHit(source,hits[0].link.hash);
+  assert.equal(source.slice(result.start,result.end),'The Establishment\n   went right-wing');
+  assert.equal(locateSearchHit('This passage was removed.',hits[0].link.hash),null);
+});
+
+test('multiple terms use original spelling and safely encode punctuation in links', async () => {
+  const hits = linksFor('bt [x]',{content:'“ＢＴ” <img> 和 [x] " & 100% 🚀'});
+  assert.deepEqual(hits.map(v=>v.text), ['ＢＴ','[x]']);
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  const text = '“ＢＴ” <img> 和 [x] " & 100% 🚀';
+  assert.deepEqual(locateSearchHit(text,hits[1].link.hash),{start:13,end:16});
+  assert.equal(locateSearchHit(text,'#comments'),null);
+  assert.equal(locateSearchHit(text,'#search-hit=%FF'),null);
+  assert.deepEqual(linksFor('作者',{author:'作者',content:'文章'}),[]);
+});
+
+
+test('a title match does not hide the only link into the matching body passage', async () => {
+  const hits = linksFor('女性研究', {
+    title:'女性研究还是女性解放研究', preview:'导言', content:'导言。正文谈到女性研究。',
+  });
+  assert.equal(hits.length,1);
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  assert.deepEqual(locateSearchHit('导言。正文谈到女性研究。',hits[0].link.hash),{start:7,end:11});
+});
+
+test('archive hits target their own numbered page and keep duplicate replies distinct', async () => {
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  const pages = ['出让话语权。', '🤣🤝重新掌握话语权。女创组的回复。女创组也有提问。'];
+  const item = {section:'allsis', url:'/allsis/topics/123/1/', content:pages.join(' '),
+    pageStarts:[0, pages[0].length + 1]};
+  const both = linksFor('话语权',item);
+  assert.equal(both[0].link.pathname, item.url);
+  const hits = linksFor('女创组',item);
+  assert.equal(hits.length,2);
+  for (const [i,hit] of hits.entries()) {
+    assert.equal(hit.link.pathname,'/allsis/topics/123/2/');
+    assert.equal(locateSearchHit(pages[1],hit.link.hash).start,
+      i ? pages[1].lastIndexOf('女创组') : pages[1].indexOf('女创组'));
+  }
+  assert.equal(linksFor('重新掌握',item)[0].link.pathname,'/allsis/topics/123/2/');
+});
+
+test('a removed or ambiguous passage must not select an unrelated occurrence', async () => {
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  const passage = '她与其它学者一起讨论女性解放。';
+  const hash = linksFor('其它',{content:passage})[0].link.hash;
+  assert.equal(locateSearchHit('她与别的学者一起讨论女性解放。在其它压迫结构中。',hash),null);
+  assert.equal(locateSearchHit('序言。'+passage+passage,hash),null);
+  assert.equal(locateSearchHit('序言。'+passage,hash).start,5);
+});
+
+test('context from the indexed original is used even if a shortened preview has the same word', async () => {
+  const item = {title:'学习', preview:'学习。',content:'第一节学习理论，第二节学习。'};
+  const hit = linksFor('学习',item)[0];
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  assert.equal(locateSearchHit(item.content,hit.link.hash).start,3);
+  const escaped = {summary:'Women&#39;s',content:"Women's"};
+  assert.deepEqual(createSearch('39').rank([escaped]),[]);
+  assert.deepEqual(linksFor('39',escaped),[]);
+  const inIntro = {summary:'本文谈学习',content:'正文开头。本文谈学习'};
+  const inBody = {summary:'正文开头',content:'正文开头。本文谈学习'};
+  assert.deepEqual(createSearch('学习').rank([inBody,inIntro]),[inIntro,inBody]);
+});
+
+test('the entire long match fits in an excerpt and remains a valid destination', async () => {
+  const {locateSearchHit} = await import('../static/js/search-hit.js');
+  for (const size of [108,130,300]) {
+    const text = '前'.repeat(50) + '句'.repeat(size) + '后文';
+    const hits = linksFor('句'.repeat(size),{content:text});
+    assert.equal(hits.length,1);
+    assert.equal(hits[0].text.length,size);
+    assert.deepEqual(locateSearchHit(text,hits[0].link.hash),{start:50,end:50+size});
+  }
+});
