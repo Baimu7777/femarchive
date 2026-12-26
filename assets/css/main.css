@@ -1,9 +1,3 @@
-@font-face {
-  font-family: "霞鹜文楷";
-  src: url("/fonts/lxgw-wenkai.woff2") format("woff2");
-  font-display: swap;
-}
-
 :root {
   --bg-page: #B0E4CC;
   --bg-glow: rgba(176, 228, 204, 0.42);
@@ -342,19 +336,16 @@ a {
   padding-bottom: 0;
 }
 
+/* Keep the cover above the feed even before the scroll handler loads. */
 .home-hero {
-  position: fixed;
-  inset: 0;
+  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 8vh 5vw;
   pointer-events: none;
-  z-index: 1;
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  will-change: transform, opacity;
-  transition: opacity 0.08s linear, transform 0.08s linear;
+  transition: opacity 0.08s linear;
 }
 
 .home-hero.is-faded {
@@ -380,17 +371,11 @@ a {
 .home-content {
   position: relative;
   z-index: 2;
-  margin-top: 100vh;
 }
 
-body.home-hero-dismissed .home-content {
-  margin-top: 0;
-}
-
+html.skip-home-intro .home-hero,
 body.home-hero-dismissed .home-hero {
-  opacity: 0;
-  transform: translate3d(0, -96px, 0);
-  visibility: hidden;
+  display: none;
 }
 
 .home-content .site-header {
@@ -2727,14 +2712,6 @@ body.home-hero-dismissed .home-hero {
     padding-top: 0;
     padding-bottom: 16px;
     border-radius: 0;
-  }
-
-  .home-content {
-    margin-top: 100svh;
-  }
-
-  body.home-hero-dismissed .home-content {
-    margin-top: 0;
   }
 
   .home-hero {
@@ -5336,9 +5313,6 @@ span[data-color="gray"] { color: #6b6f68; }
   html { scroll-padding-top: calc(68px + env(safe-area-inset-top, 0px)); }
 }
 
-html.skip-home-intro .home-hero { display: none; }
-html.skip-home-intro .home-content { margin-top: 0; }
-
 @media (max-width: 760px) {
   .section-card--latest .section-heading__row {
     flex-direction: row;
@@ -5436,7 +5410,6 @@ html.skip-home-intro .home-content { margin-top: 0; }
   .body-home .site-header__inner { display: block; padding: 0 0 12px; }
   .body-home .site-brand__title { font-size: 1.15rem; line-height: 1.5; }
   .body-home .site-brand__stance { margin: 4px 0 0; font-size: .85rem; line-height: 1.65; }
-  html.skip-home-intro .home-content, body.home-hero-dismissed .home-content { margin-top: 0; }
 }
 .archive-card__meta .archive-card__author,
 .news-row__meta-main > span:first-child,
@@ -6192,13 +6165,12 @@ html.skip-home-intro .home-content { margin-top: 0; }
   font:800 clamp(1.7rem,3vw,2.4rem)/1.2 var(--headline,inherit);
 }
 .join-quick-links {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
-  margin-bottom:20px;
+  margin-top:20px;
 }
 .join-quick-links a {
   display:flex;
+  width:min(100%,12rem);
+  margin-inline:auto;
   align-items:center;
   justify-content:center;
   gap:.35em;

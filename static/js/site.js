@@ -42,7 +42,7 @@
   const loadLibrarySearch = () => {
     if (!searchTools) {
       const suffix = searchAttempts ? '&retry=' + searchAttempts : '';
-      searchTools = import('/js/search-tools.js?v=4' + suffix).catch(cause => {
+      searchTools = import('/js/search-tools.js?v=5' + suffix).catch(cause => {
         searchTools = null;
         searchAttempts++;
         const error = new Error('Search tools unavailable', { cause });
@@ -57,16 +57,6 @@
   const isHomePage =
     document.documentElement.classList.contains('body-home') ||
     document.body?.classList.contains('body-home');
-
-  const forceScrollTop = () => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    });
-    setTimeout(() => {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    }, 0);
-  };
 
   const browse = document.defaultView?.libraryBrowse;
   if (isHomePage && browse) {
@@ -84,17 +74,12 @@
     } catch (error) {
       // ignore
     }
-
-    forceScrollTop();
-    window.addEventListener('pageshow', forceScrollTop, { once: true });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     const walineServerURL = document.body?.dataset.walineServerUrl || '';
     let walineCommentAbort = null;
-    let walineCommentModulePromise = null;
     let walinePageviewAbort = null;
-    let walinePageviewModulePromise = null;
 
     const loadedCommentCounts = new WeakMap();
     const replyBadgeTargets = new WeakMap();
@@ -354,8 +339,7 @@
       const selector = '.waline-comment-count';
 
       try {
-        walineCommentModulePromise ||= import('/vendor/waline.js?v=guest-1');
-        const { commentCount } = await walineCommentModulePromise;
+        const { commentCount } = await import('/js/waline-counts.js');
 
         if (typeof walineCommentAbort === 'function') {
           walineCommentAbort('refresh');
@@ -379,8 +363,7 @@
       if (!targets.length) return;
 
       try {
-        walinePageviewModulePromise ||= import('/vendor/waline.js?v=guest-1');
-        const { pageviewCount } = await walinePageviewModulePromise;
+        const { pageviewCount } = await import('/js/waline-counts.js');
 
         if (typeof walinePageviewAbort === 'function') {
           walinePageviewAbort('refresh');
@@ -388,9 +371,7 @@
 
         walinePageviewAbort = pageviewCount({
           serverURL: walineServerURL,
-          path: window.location.pathname,
           selector,
-          update: false,
         });
       } catch (error) {
         console.error('Waline pageview count failed to initialize:', error);
@@ -949,7 +930,9 @@
         }
       };
 
+      let filterTimer;
       const handleFilterInput = () => {
+        clearTimeout(filterTimer);
         pendingRestore = null;
         syncClearButton();
         applyFilter();
@@ -961,7 +944,17 @@
         handleFilterInput();
       });
 
-      input.addEventListener('input', handleFilterInput);
+      const queueFilter = event => {
+        clearTimeout(filterTimer);
+        pendingRestore = null;
+        latestRequest++; // Ignore results for text that is no longer in the input.
+        syncClearButton();
+        if (event.isComposing && event.type === 'input') return;
+        if (!input.value.trim()) handleFilterInput();
+        else filterTimer = setTimeout(handleFilterInput, 120);
+      };
+      input.addEventListener('input', queueFilter);
+      input.addEventListener('compositionend', queueFilter);
       if (categorySelect) {
         const category = new URLSearchParams(location.search).get('category');
         if (category && Array.from(categorySelect.options).some(option => option.value === category)) {
@@ -1114,16 +1107,17 @@
       let hideTimer;
       const revealJumps = () => {
         if (!page || !narrow.matches || document.querySelector('dialog[open]')) return;
-        page.classList.add('show-jumps');
+        if (!page.classList.contains('show-jumps')) page.classList.add('show-jumps');
         clearTimeout(hideTimer);
         hideTimer = setTimeout(() => page.classList.remove('show-jumps'), 1200);
       };
       const syncBackToTop = () => {
         const visible = (window.scrollY || document.documentElement.scrollTop || 0) > 320;
-        backToTop.hidden = false;
+        // Read layout before updating either floating control.
+        const bounds = jumpToComments && comments && comments.getBoundingClientRect();
+        if (backToTop.hidden) backToTop.hidden = false;
         backToTop.classList.toggle('is-visible', visible);
-        if (jumpToComments && comments) {
-          const bounds = comments.getBoundingClientRect();
+        if (bounds) {
           const outsideComments = bounds.top > window.innerHeight - 80 || bounds.bottom <= 0;
           jumpToComments.classList.toggle('is-visible', outsideComments || document.activeElement === jumpToComments);
         }
@@ -1136,9 +1130,14 @@
       jumpToComments?.addEventListener('blur', syncBackToTop);
       syncBackToTop();
       revealJumps();
+      let jumpFrame = 0;
       window.addEventListener('scroll', () => {
-        syncBackToTop();
-        revealJumps();
+        if (jumpFrame) return;
+        jumpFrame = requestAnimationFrame(() => {
+          jumpFrame = 0;
+          syncBackToTop();
+          revealJumps();
+        });
       }, { passive: true });
       page?.addEventListener('click', event => {
         if (!event.target.closest('a, button, input, textarea, select, summary, img') && !window.getSelection()?.toString()) revealJumps();
@@ -1155,7 +1154,6 @@
       let isDismissing = false;
 
       const fadeDistanceRatio = 0.72;
-      const maxLift = 96;
 
       const getScrollY = () =>
         window.scrollY ||
@@ -1180,28 +1178,11 @@
         }
       };
 
-      const measureBaseOffset = () => {
-        const currentScrollY = getScrollY();
-        const contentTop = homeContent.getBoundingClientRect().top + currentScrollY;
-        return Math.max(
-          Math.round(contentTop),
-          Math.round(window.innerHeight || document.documentElement.clientHeight || 0),
-          1,
-        );
-      };
-
-      const getCollapseBuffer = () => {
-        const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-        return Math.max(24, Math.min(72, Math.round(viewportHeight * 0.06)));
-      };
-
-      const collapseHero = () => {
+      const collapseHero = (scrollY, baseOffset) => {
         if (heroDismissed || isDismissing) return;
 
         isDismissing = true;
 
-        const scrollY = getScrollY();
-        const baseOffset = measureBaseOffset();
         const targetScrollTop = Math.max(Math.round(scrollY - baseOffset), 0);
 
         setInstantScrollMode(true);
@@ -1224,13 +1205,16 @@
         if (heroDismissed || isDismissing) return;
 
         const scrollY = getScrollY();
-        const baseOffset = measureBaseOffset();
-        const collapseOffset = baseOffset + getCollapseBuffer();
-        const fadeDistance = Math.max(baseOffset * fadeDistanceRatio, 1);
-        const progress = Math.min(Math.max(scrollY / fadeDistance, 0), 1);
+        // Remove exactly the height occupied by the cover. On short screens
+        // keep all the lines readable until the bottom can enter the viewport.
+        const baseOffset = homeHero.getBoundingClientRect().height;
+        const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+        const collapseOffset = baseOffset + Math.max(24, Math.min(72, Math.round(viewportHeight * 0.06)));
+        const fadeStart = Math.max(0, baseOffset - viewportHeight);
+        const fadeDistance = Math.max((baseOffset - fadeStart) * fadeDistanceRatio, 1);
+        const progress = Math.min(Math.max((scrollY - fadeStart) / fadeDistance, 0), 1);
 
         homeHero.style.opacity = String(1 - progress);
-        homeHero.style.transform = `translate3d(0, ${(-maxLift * progress).toFixed(2)}px, 0)`;
 
         if (progress >= 0.999) {
           homeHero.classList.add('is-faded');
@@ -1241,7 +1225,9 @@
         }
 
         if (scrollY >= collapseOffset) {
-          collapseHero();
+          window.removeEventListener('scroll', syncHeroWithScroll);
+          window.removeEventListener('resize', handleResize);
+          collapseHero(scrollY, baseOffset);
         }
       };
 
@@ -1250,11 +1236,9 @@
         syncHeroWithScroll();
       };
 
-      if (!browse?.saved.url) forceScrollTop();
-      syncHeroWithScroll();
-
       window.addEventListener('scroll', syncHeroWithScroll, { passive: true });
       window.addEventListener('resize', handleResize, { passive: true });
+      syncHeroWithScroll();
     }
   });
 })();

@@ -390,3 +390,13 @@ test('the entire long match fits in an excerpt and remains a valid destination',
     assert.deepEqual(locateSearchHit(text,hits[0].link.hash),{start:50,end:50+size});
   }
 });
+
+test('repeated searches reuse normalized body text and preserve spelling and order', () => {
+  let reads = 0;
+  const item = {title:'原文', url:'/posts/1/', get content() { reads++; return '第一段 ＡＢＣ 女权'; }};
+  assert.deepEqual(createSearch('abc').rank([item]), [item]);
+  const before = reads;
+  assert.deepEqual(createSearch('女权').rank([item]), [item]);
+  assert.equal(reads, before);
+  assert.match(createSearch('abc').excerpt(item), /<mark>ＡＢＣ<\/mark>/);
+});

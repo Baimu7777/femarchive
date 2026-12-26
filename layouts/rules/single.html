@@ -8,10 +8,6 @@
       <article class="rules-document article-main{{ if eq $docPath "/rules" }} rules-document--join{{ end }}">
         {{ if eq $docPath "/rules" }}
           <header class="article-hero"><h1 class="article-hero__title join-page-title">入组必看</h1></header>
-          <nav class="join-quick-links" aria-label="加入我们快捷入口">
-            <a href="{{ site.Data.allsis.groupUrl }}">豆瓣小组 <span aria-hidden="true">↗</span></a>
-            <a href="{{ "allsis/" | relLangURL }}">旧组存档</a>
-          </nav>
         {{ else }}
         <div class="rules-document__bar" aria-label="页面信息">
           <span class="rules-document__kicker">{{ $docKicker }}</span>
@@ -22,6 +18,11 @@
         <div class="article-content rules-content prose">
           {{ .Content }}
         </div>
+        {{ if eq $docPath "/rules" }}
+          <nav class="join-quick-links" aria-label="小组存档">
+            <a href="{{ "allsis/" | relLangURL }}">旧组存档</a>
+          </nav>
+        {{ end }}
       </article>
 
       {{ if ne $docPath "/rules" }}

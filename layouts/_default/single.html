@@ -83,7 +83,7 @@
           </div>
         {{ end }}
 
-        {{ if in (slice "posts" "lexicon" "news") .Section }}{{ partial "feedback-article.html" . }}{{ end }}
+        {{ if in (slice "posts" "lexicon" "news" "figures") .Section }}{{ partial "feedback-article.html" . }}{{ end }}
         {{ partial "publication-term-articles.html" . }}
 
         {{ partial "article-related.html" . }}

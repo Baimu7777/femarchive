@@ -100,9 +100,16 @@ export function createNotificationService({store,secret,eventSecret,origin,prote
    }
    const owner=identity(req.headers.get('cookie'));if(!owner)return json({error:'通知身份已失效。'},401);
    if(req.method==='GET'){
-    const before=url.searchParams.get('before');if(before!==null&&!/^\d{1,12}$/.test(before))return json({error:'页码无效。'},400);
-    const box=(await store.read('inboxes/'+owner))?.value||{seq:0,items:[]};const rows=box.items.filter(x=>!before||x.id<Number(before)).sort((a,b)=>b.id-a.id);const items=rows.slice(0,20).map(({eventId,childKey,...item})=>({...item,message:protectMessage(item.message||'')}));
-    return json({items,unread:box.items.filter(x=>!x.read).length,through:box.seq,nextCursor:rows.length>20?items.at(-1).id:null});
+    const before=url.searchParams.get('before'),since=url.searchParams.get('since');
+    if((before!==null && since!==null) || [before,since].some(x=>x!==null&&!/^[1-9]\d{0,11}$/.test(x)))
+      return json({error:'页码无效。'},400);
+    const box=(await store.read('inboxes/'+owner))?.value||{seq:0,items:[]};
+    const rows=box.items.filter(x=>!before||x.id<Number(before)).sort((a,b)=>b.id-a.id);
+    // A refresh includes every row down to the oldest one the reader opened.
+    // Use one snapshot so new arrivals and removed messages cannot leave gaps.
+    const size=since ? Math.max(20,rows.filter(x=>x.id>=Number(since)).length) : 20;
+    const items=rows.slice(0,size).map(({eventId,childKey,...item})=>({...item,message:protectMessage(item.message||'')}));
+    return json({items,unread:box.items.filter(x=>!x.read).length,through:box.seq,nextCursor:rows.length>size?items.at(-1).id:null});
    }
    if(req.method!=='PATCH')return json({error:'方法不支持。'},405);
    if(req.headers.get('origin')!==origin)return json({error:'来源无效。'},403);

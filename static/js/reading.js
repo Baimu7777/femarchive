@@ -125,12 +125,19 @@ function mountArticle(actions) {
     return {header, bottom, distance, fraction, top: rect.top};
   }
 
+  let paintedPercent;
   function paint() {
     frame = 0;
     const {fraction, distance} = measure();
-    bar.hidden = distance <= 0;
+    const hidden = distance <= 0;
+    if (bar.hidden !== hidden) bar.hidden = hidden;
+    if (hidden) return;
     bar.style.transform = 'scaleX(' + fraction + ')';
-    bar.setAttribute('aria-valuenow', String(Math.floor(fraction * 100)));
+    const percent = String(Math.floor(fraction * 100));
+    if (paintedPercent !== percent) {
+      bar.setAttribute('aria-valuenow', percent);
+      paintedPercent = percent;
+    }
   }
 
   function cancelSave() {

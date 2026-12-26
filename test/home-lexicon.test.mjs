@@ -64,3 +64,13 @@ test('the same inline discussion bubble hides zero, updates totals and caps the 
   }
   assert.equal(commentMark(NaN), '');
 });
+
+test('without subgrid the positioned row still contains the full native link including whitespace', () => {
+  const css = readFileSync(new URL('../assets/css/reading-layout.css', import.meta.url), 'utf8');
+  const fallback = css.match(/@supports not \(grid-template-rows: subgrid\) \{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(fallback);
+  assert.match(css, /\[data-publication-activity\] > \[data-updated-at\]\s*\{[^}]*position: relative/);
+  assert.match(css, /:is\(h3, dt, h4\) > a::after\s*\{[^}]*inset: 0/);
+  assert.doesNotMatch(fallback, /(?:dl > div|ul > li|data-updated-at)[^{}]*\{[^}]*display: contents/);
+  assert.doesNotMatch(fallback, /a::after\s*\{[^}]*content: none/);
+});

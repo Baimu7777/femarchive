@@ -114,3 +114,34 @@ test('the current layout renders directly without an edition preference or switc
   assert.match(footer, /<span class="footer-wordmark">/);
   assert.doesNotMatch(base+home+footer, /library-edition|edition-switch|publication-classic-grid|mobile-nav\.html|home-hero__classic/);
 });
+
+test('each reportable section has a dedicated in-page form, including figures',()=>{
+  const article=read('layouts/_default/single.html');
+  const sections=article.split('\n').find(line=>line.includes('partial "feedback-article.html"'));
+  for(const name of ['posts','lexicon','news','figures'])assert.ok(sections.includes('"'+name+'"'),name);
+  assert.ok(!sections.includes('"group-affairs"'));
+});
+
+test('the homepage cover has its own screen in the document even before scripts load', () => {
+  const css = read('assets/css/main.css');
+  const cover = css.match(/^\.home-hero\s*\{([^}]*)\}/m)[1];
+  assert.doesNotMatch(cover, /position:\s*(?:fixed|absolute|sticky)/);
+  assert.match(cover, /min-height:\s*100vh/);
+  assert.match(css, /\.home-hero\s*\{[^}]*min-height:\s*100svh/);
+  assert.doesNotMatch(css, /\.home-content\s*\{[^}]*margin-top:\s*100s?vh/);
+  assert.match(css, /body\.home-hero-dismissed \.home-hero\s*\{[^}]*display:\s*none/);
+});
+
+test('a late homepage initialization leaves the reading position alone', () => {
+  const scrolls = [];
+  const classList = { contains: name => name === 'body-home' };
+  const document = {
+    body: { classList }, documentElement: { classList },
+    querySelector: () => null, addEventListener() {},
+  };
+  runInNewContext(read('static/js/site.js'), {
+    document, history: {}, location: { hash: '' },
+    window: { scrollY: 1040, scrollTo: position => scrolls.push(position) },
+  });
+  assert.deepEqual(scrolls, []);
+});

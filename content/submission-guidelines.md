@@ -6,7 +6,9 @@ draft: false
 ---
 
 本网站由全女共议组所有成员共同建设。\
-如需联系/投稿/申请入组（豆瓣通道依旧接收），请发送内容至女议组邮箱 [quannv.feedback@gmail.com](mailto:quannv.feedback@gmail.com)
+如需联系、投稿或申请入组，请发送邮件至女议组邮箱 [quannv.feedback@gmail.com](mailto:quannv.feedback@gmail.com)。
+
+申请入组前，请先阅读《[入组必看](/rules/)》，按[成员要求](/rules/#六成员要求需全部满足)自查。请在邮件中提供用于审核的平台账号和[入组申请](/rules/#七入组申请)的答案。
 
 文章、词条、新闻等各个板块都欢迎投稿。若稿件转自她处，请注明原作者并附上原文链接。即使作者不详或找不到原文链接，也可以在说明情况后投稿。
 

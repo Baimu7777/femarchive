@@ -82,6 +82,22 @@ function passages(item) {
   return result;
 }
 
+// Index records are immutable for the lifetime of their fetched JSON.
+// Weak keys let the browser release all derived strings with the old index.
+const searchRows = new WeakMap();
+function searchRow(item) {
+  let row = searchRows.get(item);
+  if (!row) {
+    const title = fold(item.title).trim().replace(/\s+/gu, ' ');
+    const names = [title, ...(item.aliases || []).map(fold)].join(' ');
+    const details = [names, item.description,
+      ...(item.readingCategories || item.categories || []), ...(item.tags || [])].join(' ');
+    row = {title, names, details, metadata:fold(details)};
+    searchRows.set(item, row);
+  }
+  return row;
+}
+
 // Site search and filtered archives must use the same matching rules.
 // Preserve the index's original order within each relevance group.
 export function createSearch(query) {
@@ -93,24 +109,21 @@ export function createSearch(query) {
     if (!words.length) return items;
     const groups = [[], [], [], []];
     for (const item of items) {
-      const title = fold(item.title).trim().replace(/\s+/gu, ' ');
-      if (title === phrase) {
+      const row = searchRow(item);
+      if (row.title === phrase) {
         groups[0].push(item);
         continue;
       }
-      const names = [title, ...(item.aliases || []).map(fold)].join(' ');
-      if (matches(names)) {
+      if (matches(row.names)) {
         groups[1].push(item);
         continue;
       }
-      const details = [names, item.description,
-        ...(item.readingCategories || item.categories || []), ...(item.tags || [])].join(' ');
-      if (matches(fold(details))) {
+      if (matches(row.metadata)) {
         groups[2].push(item);
-      } else if (matches(fold([details, item.author, bodyText(item)].join(' ')))) {
+      } else if (matches(row.full ??= fold([row.details, item.author, bodyText(item)].join(' ')))) {
         // Old cached summaries may contain HTML entities. Only use them to
         // rank an already verified result, never to manufacture a match.
-        const inSummary = item.summary && matches(fold(details + ' ' + item.summary.slice(0, previewLength)));
+        const inSummary = item.summary && matches(row.intro ??= fold(row.details + ' ' + item.summary.slice(0, previewLength)));
         groups[inSummary ? 2 : 3].push(item);
       }
     }

@@ -1,5 +1,5 @@
 import {sessionWanted} from './notification-state.js';
-import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js?v=2';
+import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js?v=4';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
 import {submitComment} from './notification-transport.js?v=guest-1';
@@ -58,23 +58,63 @@ function mountEditor(root, { onSubmitted, edit } = {}) {
   };
   load(); detail.addEventListener('input',save);
   root.addEventListener('feedback-page-change',()=>{setQuote(null);load();});
-  async function start(){
-    if(initialized)return;initialized=true;
-    if(!root.dataset.key){status.textContent='申报验证尚未配置，请联系网站维护者。';button.disabled=true;return;}
-    button.disabled=true;status.textContent='正在加载提交验证…';
-    try{await captchaReady();if(disposed)return;widget=window.turnstile.render(root.querySelector('[data-report-captcha]'),{
-      sitekey:root.dataset.key,
-      callback:value=>{token=value;button.disabled=false;status.textContent='';},
-      'expired-callback':()=>{token='';button.disabled=true;status.textContent='验证已过期，请重新验证。';},
-      'retry':'never',
-      'error-callback':code=>{token='';button.disabled=true;status.textContent=location.hostname==='127.0.0.1'||location.hostname==='localhost'?'本地预览未通过验证。需要在验证服务中允许此预览域名，或在已允许的网站域名上测试提交。':`提交验证失败（${code}），请刷新后重试。`;}
-    });}catch(error){status.textContent=error.message;initialized=false;}
+  const verification=root.querySelector('[data-report-verification]');
+  const retry=root.querySelector('[data-report-retry]');
+  const captchaHost=root.querySelector('[data-report-captcha]');
+  let generation=0;
+  function verificationState(message,canRetry=false){
+    token='';
+    button.disabled=true;
+    verification.textContent=message;
+    verification.hidden=!message;
+    retry.hidden=!canRetry;
   }
+  async function start(){
+    if(initialized||disposed||sending)return;
+    initialized=true;
+    if(!root.dataset.key){verificationState('申报验证尚未配置，请联系网站维护者。');return;}
+    const attempt=++generation;
+    const current=()=>!disposed && attempt===generation && !sending;
+    const failed=message=>{
+      if(!current())return;
+      generation++;
+      verificationState(message,true);
+    };
+    verificationState('正在加载提交验证…');
+    try{
+      const api=await captchaReady();
+      if(!current())return;
+      if(widget!=null){api.remove(widget);widget=undefined;}
+      captchaHost.replaceChildren();
+      widget=api.render(captchaHost,{
+        sitekey:root.dataset.key,
+        callback:value=>{
+          if(!current())return;
+          token=value;button.disabled=false;verification.hidden=true;retry.hidden=true;
+        },
+        retry:'never',
+        'expired-callback':()=>failed('验证已过期，请重新验证。'),
+        'timeout-callback':()=>failed('验证超时，请重新验证。'),
+        'error-callback':code=>{
+          const ref=/^[0-9]{6}$/.test(String(code))?'（'+code+'）':'';
+          failed(location.hostname==='127.0.0.1'||location.hostname==='localhost'
+            ?'本地预览未通过验证。请确认预览域名已获授权。'
+            :'提交验证失败'+ref+'，请重新验证。');
+          return true;
+        },
+      });
+    }catch{failed('验证服务暂时无法加载，请检查网络后重新验证。');}
+  }
+  retry.addEventListener('click',()=>{
+    if(retry.hidden||disposed||sending)return;
+    initialized=false;
+    start();
+  });
   const fold=root.closest('details');if(fold){fold.addEventListener('toggle',()=>{if(fold.open)start();});if(fold.open)start();}else start();
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(sending)return;
     const text=detail.value.trim();if(!text){detail.focus();return;}
-    if(!token){status.textContent='请先完成下方提交验证。';start();return;}
+    if(!token){start();return;}
     const snapshot=detail.value, submittedQuote=quote, submittedPage=page();
     sending=true;button.disabled=true;status.textContent='正在提交…';
     try{
@@ -94,7 +134,13 @@ function mountEditor(root, { onSubmitted, edit } = {}) {
       if(onSubmitted)onSubmitted();
       document.dispatchEvent(new Event('feedback-submitted'));
     }catch(error){status.textContent=`提交未确认：${error.name==='TimeoutError'?'网络超时':error.message}。文字已保留，请先查看主页是否收到，再决定是否重试。`;}
-    finally{sending=false;token='';if(!disposed&&widget!=null)window.turnstile?.reset(widget);button.disabled=true;}
+    finally{
+      sending=false;token='';button.disabled=true;
+      if(!disposed && widget!=null){
+        try{window.turnstile.reset(widget);}
+        catch{generation++;verificationState('请重新验证。',true);}
+      }
+    }
   });
   return {
     isSending:()=>sending,
@@ -268,9 +314,10 @@ async function mountHome(root){
   }
   let editCandidates=[];
   const ownership=new Map();
-  let checkingOwnership=false;
+  let checkingOwnership=false,ownershipQueued=false;
   async function showOwnedEdits(){
-    if(checkingOwnership || !sessionWanted(storage))return;
+    if(!sessionWanted(storage))return;
+    if(checkingOwnership){ownershipQueued=true;return;}
     const pending=editCandidates.filter(entry=>!entry.button.parentElement.closest('[hidden]')&&!ownership.has(entry.button.dataset.reportReply));
     if(!pending.length)return;
     checkingOwnership=true;
@@ -278,12 +325,16 @@ async function mountHome(root){
       for(let offset=0;offset<pending.length;offset+=24){
         const batch=pending.slice(offset,offset+24);
         const owned=await reportOperation('report-ownership','POST',batch.map(({id,path})=>({id,path})));
+        if(!Array.isArray(owned)||owned.length!==batch.length)throw Error('Incomplete ownership response');
         batch.forEach(({button},index)=>ownership.set(button.dataset.reportReply,owned[index]===true));
       }
     }catch{ /* The report list remains readable without an editing session. */ }
     finally{
       checkingOwnership=false;
       editCandidates.forEach(({button})=>{button.hidden=ownership.get(button.dataset.reportReply)!==true;});
+      // A refresh, expansion or page change may have revealed new buttons
+      // while this batch was pending. Only check the newly visible ones.
+      if(ownershipQueued){ownershipQueued=false;void showOwnedEdits();}
     }
   }
   function draw(){

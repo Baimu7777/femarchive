@@ -168,3 +168,42 @@ test('news and figure badges open the newest reply and clear once that reply is 
     assert.equal(list.badge.hidden,true);
   }
 });
+
+test('totals do not import the discussion editor on listing or article pages',()=>{
+  assert.doesNotMatch(source,/import\(['"]\/vendor\/waline\.js/);
+});
+
+test('read-only counters group copies, keep single zeros, isolate bad responses and skip cancelled results',async()=>{
+  const {loadCounts}=await import('../static/js/waline-counts.js');
+  const target=path=>({dataset:{path},textContent:'pending'});
+  const nodes=Array.from({length:41},(_,i)=>target('/posts/'+i+'/'));
+  nodes.push(target('/posts/0/'));
+  const calls=[];
+  const request=async(url,opts)=>{
+    const query=new URL(url).searchParams;
+    assert.equal(opts.credentials,'omit');
+    assert.equal(query.get('type'),'count');
+    const paths=query.get('url').split(',');
+    calls.push(paths);
+    return Response.json({errno:0,data:paths.length===1?0:paths.map((_,i)=>i+7)});
+  };
+  await loadCounts(nodes,server,'comments',new AbortController().signal,request);
+  assert.equal(calls.length,2);
+  assert.equal(nodes[40].textContent,'0');
+  assert.equal(nodes[0].textContent,'7');
+  assert.equal(nodes[41].textContent,'7');
+  const head=nodes.slice(0,2);
+  await loadCounts(head,server,'comments',new AbortController().signal,async()=>Response.json({data:[100]}));
+  assert.equal(head[0].textContent,'7');
+  const controller=new AbortController();
+  await loadCounts(head,server,'comments',controller.signal,async()=>{
+    controller.abort();
+    return Response.json({data:[1,2]});
+  });
+  assert.equal(head[0].textContent,'7');
+  await loadCounts(head,server,'views',new AbortController().signal,async url=>{
+    assert.equal(new URL(url).searchParams.get('type'),'time');
+    return Response.json({data:[{time:12},{time:14}]});
+  });
+  assert.deepEqual(head.map(n=>n.textContent),['12','14']);
+});

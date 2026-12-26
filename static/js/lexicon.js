@@ -67,7 +67,7 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     walineLoading = true;
     Promise.all([import('/js/comment-avatars.js?v=guest-1'), import(walineHost.getAttribute('data-comment-ui') || '/js/comment-ui.js')]).then(function (helpers) {
       helpers[0].prepareAnonymousIdentity(window.localStorage);
-      return import('/vendor/waline.js?v=guest-2').then(function (mod) {
+      return import('/vendor/waline.js?v=' + document.body.dataset.walineVersion).then(function (mod) {
       // The same emoji packs as the article pages, from the site configuration.
       var emoji;
       try { emoji = JSON.parse(walineHost.getAttribute('data-emoji') || 'null'); } catch (e) { emoji = null; }
@@ -313,24 +313,36 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     });
   }
 
+  // Directory entries stay in place when a dialog opens or the page changes.
+  var directoryRows = groups.map(function (group) {
+    return {group, rows: Array.from(group.querySelectorAll('li'), function (item) {
+      return {item, link:item.querySelector('[data-lexicon-entry]')};
+    })};
+  });
+
   function apply(keepPage) {
     if (!keepPage) page = 1;
     var matched = [];
-    groups.forEach(function (group) {
-      Array.prototype.slice.call(group.querySelectorAll('li')).forEach(function (item) {
-        var link = item.querySelector('[data-lexicon-entry]');
-        var ok = (!letter || group.getAttribute('data-letter') === letter)
-          && (!polarity || (link && link.getAttribute('data-polarity') === polarity))
-          && matches(link);
-        item.hidden = true;
-        if (ok) matched.push(item);
+    directoryRows.forEach(function ({group, rows}) {
+      if (letter && group.getAttribute('data-letter') !== letter) return;
+      rows.forEach(function ({item, link}) {
+        if (polarity && (!link || link.getAttribute('data-polarity') !== polarity)) return;
+        if (matches(link)) matched.push(item);
       });
     });
     var pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
     if (page > pages) page = pages;
     var start = (page - 1) * PAGE_SIZE;
-    matched.slice(start, start + PAGE_SIZE).forEach(function (item) { item.hidden = false; });
-    groups.forEach(function (group) { group.hidden = !group.querySelector('li:not([hidden])'); });
+    var visible = new Set(matched.slice(start, start + PAGE_SIZE));
+    directoryRows.forEach(function ({group, rows}) {
+      var any = false;
+      rows.forEach(function ({item}) {
+        var show = visible.has(item);
+        if (show) any = true;
+        if (item.hidden !== !show) item.hidden = !show;
+      });
+      if (group.hidden !== !any) group.hidden = !any;
+    });
     if (empty) empty.hidden = matched.length !== 0;
     if (count) count.textContent = '共收录 ' + matched.length + ' 个词语';
     renderPager(pages);
@@ -361,11 +373,16 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     searchForm.addEventListener('submit', function (event) { event.preventDefault(); });
   }
   if (searchInput) {
-    searchInput.addEventListener('input', function () {
-      query = searchInput.value.trim().toLowerCase();
+    function updateQuery(event) {
       if (searchClear) searchClear.hidden = !searchInput.value;
+      if (event.isComposing) return;
+      var next = searchInput.value.trim().toLowerCase();
+      if (next === query) return;
+      query = next;
       apply();
-    });
+    }
+    searchInput.addEventListener('input', updateQuery);
+    searchInput.addEventListener('compositionend', updateQuery);
     searchInput.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && searchInput.value) { event.stopPropagation(); searchInput.value = ''; searchInput.dispatchEvent(new Event('input')); }
     });

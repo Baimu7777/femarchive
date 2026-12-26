@@ -1,5 +1,5 @@
 <div class="mycard">
-  <div class="mycard__content">
+  <div class="mycard__content"{{ if eq (.Get "copy") "questions" }} data-join-questions{{ end }}>
     {{ .Inner | markdownify }}
   </div>
 </div>

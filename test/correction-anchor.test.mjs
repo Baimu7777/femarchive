@@ -10,6 +10,14 @@ test('the created link locates the intended occurrence after text is inserted', 
   assert.match(reportLink('/posts/123/', quote), /^\/posts\/123\/#report-quote=/);
 });
 
+test('a figure correction links to the selected paragraph without a page override', () => {
+  const quote = makeQuote('人物介绍中的原文。', 6, 8);
+  const path = '/figures/263001/';
+  assert.equal(reportLink(path, quote), path + '#report-quote=' + encodeURIComponent(JSON.stringify(quote)));
+  assert.equal(reportLink(path), path);
+  assert.equal(reportLink('/figures/../', quote), '/#feedback');
+});
+
 test('an ambiguous or removed quote has no unsafe location', () => {
   assert.equal(locateQuote('甲词乙词', {text:'词',before:'',after:'',offset:0}), -1);
   assert.equal(locateQuote('改后的文字', {text:'旧字',before:'',after:'',offset:0}), -1);
@@ -63,4 +71,28 @@ test('a legacy dialog quote may include the related section as context but canno
   assert.deepEqual(locateQuoteRange(body,quote,related),{start:5,length:2});
   assert.deepEqual(locateQuoteRange('词条末尾的新释义。',quote,related),{start:5,length:3});
   assert.equal(locateQuoteRange(body,makeQuote(body+related,8,12),related),null);
+});
+
+test('join question quotes survive all copy button states',async()=>{
+ const {locateQuestionQuote}=await import('../static/js/correction-anchor.js');
+ const prefix='申请说明',question='1．详述你对bt主张的看法。你是否已践行这些主张？';
+ for(const label of ['','一键复制','已复制','请手动复制']){
+   const old=prefix+label+question, start=old.indexOf('详述');
+   const q=makeQuote(old,start,start+2);
+   assert.deepEqual(locateQuestionQuote(prefix+question,q,prefix.length),{start:prefix.length+2,length:2});
+ }
+});
+
+test('a correction opens its platform notes before positioning the highlighted passage', async () => {
+  const {revealQuote} = await import('../static/js/correction-anchor.js');
+  const notes = {tagName:'DETAILS', open:false};
+  const list = {tagName:'UL', parentElement:notes};
+  let centered = false;
+  const entry = {tagName:'LI', parentElement:list, scrollIntoView(options) {
+    assert.equal(notes.open, true);
+    centered = options.block === 'center';
+  }};
+  revealQuote(entry);
+  assert.equal(centered, true);
+  assert.equal(list.open, undefined);
 });

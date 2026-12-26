@@ -738,6 +738,10 @@
 .reading-edition .home-hero {
   background: var(--gazette-paper, #faf6ee);
 }
+.home-hero__hint {
+  justify-self: center;
+  color: var(--gazette-action);
+}
 .home-hero__reading {
   width: min(100%, 56rem);
   gap: clamp(12px, 3vh, 26px);
@@ -1125,6 +1129,22 @@
 }
 .publication-catalog--posts .publication-catalog-list li {
   padding-block: 8px;
+}
+
+/* 首页各栏整条沿用标题链接，保留独立的更新和回应入口。 */
+.publication-catalog [data-publication-activity] > [data-updated-at] {
+  position: relative;
+  isolation: isolate;
+}
+.publication-catalog [data-updated-at] > :is(h3, dt, h4) > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.publication-catalog .publication-meta :is(a, button) {
+  position: relative;
+  z-index: 2;
 }
 
 .publication-catalog--posts .publication-excerpt {
@@ -1610,21 +1630,20 @@ mark[data-search-hit] {
   .publication-lexicon-columns :is(dl, ul) { grid-row: 2 / -1; }
   .publication-lexicon-columns :is(dl > div, ul > li) { grid-row: span 2; }
 }
-/* 没有 subgrid 时，按列依次填入同一网格。 */
+/* 旧浏览器仅展开分栏容器，保留每条词条的定位框和原生链接。 */
 @supports not (grid-template-rows: subgrid) {
   .publication-lexicon-columns { grid-auto-flow: row dense; }
   .publication-lexicon-columns > section,
-  .publication-lexicon-columns :is(dl, ul),
-  .publication-lexicon-columns :is(dl > div, ul > li):not([hidden]) {
-    display: contents;
+  .publication-lexicon-columns :is(dl, ul) { display: contents; }
+  .publication-lexicon-concepts :is(h3, dl > div) { grid-column: 1; }
+  .publication-lexicon-events :is(h3, ul > li) { grid-column: 2; }
+  .publication-lexicon-columns [data-updated-at]:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
-  .publication-lexicon-concepts :is(h3, dt, dd) { grid-column: 1; }
-  .publication-lexicon-events :is(h3, h4, .publication-excerpt) { grid-column: 2; }
-  .publication-lexicon-columns :is(dt, h4) {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--gazette-rule);
-  }
+  .publication-lexicon-columns :is(dt, h4) { flex: 1 0 auto; }
+  .publication-lexicon-columns .publication-excerpt { min-height: 3.2em; }
 }
 
 .reading-edition .site-brand__stance-publication {
@@ -1659,6 +1678,72 @@ mark[data-search-hit] {
   max-width: 45rem;
   margin-inline: auto;
 }
+
+.rules-document--join .rules-content > details {
+  border-block: 1px solid var(--gazette-rule);
+}
+
+.rules-document--join .rules-content > details + details {
+  border-top: 0;
+}
+
+.rules-document--join .rules-content > details > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: .75rem;
+  color: var(--gazette-action);
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.rules-document--join .join-questions-copy {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  margin: -.5rem 0 .25rem auto;
+  padding: 0;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--gazette-action, #863c36);
+  line-height: 1.4;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.join-questions-copy::before {
+  content: "";
+  width: .68em;
+  height: .85em;
+  border: 1.5px solid;
+  border-radius: 2px;
+  box-shadow: -.2em -.2em 0 -1px var(--gazette-paper), -.2em -.2em 0 .4px currentColor;
+}
+
+.join-questions-copy::after {
+  content: attr(data-copy-status);
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.join-questions-copy.is-copied::before {
+  width: .45em;
+  height: .85em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  box-shadow: none;
+  transform: rotate(45deg) translate(-.1em,-.1em);
+}
+.join-questions-copy:focus-visible { outline: 1px solid currentColor; }
 
 /* 文库下载和更新说明 */
 .footer-corners .library-download-link {

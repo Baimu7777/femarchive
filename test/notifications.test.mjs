@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNotificationService,signEvent} from '../notifications/service.mjs';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 const origin='https://example.test',secret='s'.repeat(64),eventSecret='e'.repeat(64);
 function fixture(){const objects=new Map();let revision=0;const store={async read(k){return objects.has(k)?structuredClone(objects.get(k)):null},async write(k,value,etag){if((objects.get(k)?.etag??null)!==etag)return false;objects.set(k,{value:structuredClone(value),etag:String(++revision)});return true;}};return {store,objects,service:createNotificationService({store,secret,eventSecret,origin})};}
 async function session(service){const r=await service(new Request(origin+'/api/notifications?operation=session'));assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];}
@@ -89,4 +91,74 @@ test('reply binding and approved callback can arrive in either order without sel
       assert.ok(box.items.every(item=>!('childKey' in item)));
     }
   }
+});
+
+test('a full inbox of long Chinese messages remains readable, including legacy data over 1 MB',async()=>{
+  const {createNotificationStore}=await import('../notifications/storage.mjs');
+  const objects=new Map();
+  const store=createNotificationStore({async send({input:{Key,Body}}){
+    if(Body!==undefined){objects.set(Key,Body);return {};}
+    if(!objects.has(Key))throw Object.assign(Error(),{name:'NoSuchKey'});
+    const text=objects.get(Key);
+    return {ContentLength:Buffer.byteLength(text),ETag:'v1',Body:{transformToString:async()=>text}};
+  }},'test');
+  const service=createNotificationService({store,origin,secret,eventSecret});
+  const cookie=await session(service),key='inboxes/'+service.identity(cookie),path='/posts/261040/';
+  await service.bind(cookie,{id:'p',path});
+  const items=Array.from({length:499},(_,i)=>({id:i+1,message:'文'.repeat(600),read:false,
+    kind:'comment-reply',time:Date.now(),eventId:'x'.repeat(64),childKey:'y'.repeat(64),title:'你的评论有新回复',href:path+'#comments'}));
+  const legacy=JSON.stringify({seq:499,items});
+  assert.ok(Buffer.byteLength(legacy)>1000000);
+  objects.set('notifications/v1/'+key,legacy);
+  await service.event({id:'reply-500',parentId:'p',commentId:'500',path,text:'字'.repeat(600)});
+  const box=await (await service(req(cookie))).json();
+  assert.equal(box.unread,500);
+  assert.equal(box.items[0].message,'字'.repeat(600));
+  assert.equal((await service(req(cookie,'PATCH',{through:500}))).status,200);
+  assert.equal((await (await service(req(cookie))).json()).unread,0);
+  await assert.rejects(store.write(key,{message:'文'.repeat(1500000)},null),/too large/);
+  assert.equal((await store.read(key)).value.seq,500);
+  await assert.rejects(store.write('bindings/1',{message:'文'.repeat(400000)},null),/too large/);
+});
+
+test('refresh retains the opened history through its oldest ID even after a large new page arrives',async()=>{
+  const f=fixture(),cookie=await session(f.service);
+  const fill=seq=>f.objects.set('inboxes/'+f.service.identity(cookie),{etag:'v1',value:{
+    seq,items:Array.from({length:seq},(_,i)=>({id:i+1,message:'收到',read:false}))}});
+  const get=async q=>f.service(new Request(origin+'/api/notifications'+q,{headers:{cookie}}));
+  fill(65);
+  const first=await (await get('')).json();
+  const more=await (await get('?before='+first.nextCursor)).json();
+  assert.equal(more.nextCursor,26);
+  fill(92);
+  const refreshed=await (await get('?since='+more.nextCursor)).json();
+  assert.deepEqual(refreshed.items.map(item=>item.id),Array.from({length:67},(_,i)=>92-i));
+  assert.equal(refreshed.nextCursor,26);
+  assert.equal((await (await get('?before=26')).json()).items[0].id,25);
+  assert.equal((await get('?since=0')).status,400);
+  assert.equal((await get('?since=1&before=2')).status,400);
+});
+
+test('loading older notifications never marks an unseen new reply as read',async()=>{
+  const f=fixture(),cookie=await session(f.service);
+  const key='inboxes/'+f.service.identity(cookie);
+  const fill=seq=>f.objects.set(key,{etag:'v1',value:{
+    seq,items:Array.from({length:seq},(_,i)=>({id:i+1,message:'收到',read:false}))}});
+  const api=async query=>(await f.service(new Request(origin+'/api/notifications'+query,{headers:{cookie}}))).json();
+  const source=await readFile(new URL('../static/js/notifications.js',import.meta.url),'utf8');
+  const inbox=source.slice(source.indexOf('let historyOpen='),source.indexOf('async function refresh('));
+  const browser={api,personal:{items:[]},scope:'',nextCursor:null,personalReady:false};
+  const readInbox=runInNewContext(inbox+'\nreadInbox',browser);
+  fill(40);
+  await readInbox();
+  fill(41);
+  await readInbox(browser.nextCursor);
+  assert.equal(browser.personal.items[0].id,40);
+  assert.equal(browser.personal.items.at(-1).id,1);
+  await f.service(req(cookie,'PATCH',{through:browser.personal.through}));
+  await readInbox();
+  assert.equal(browser.personal.through,41);
+  assert.equal(browser.personal.items[0].id,41);
+  assert.equal(browser.personal.items[0].read,false);
+  assert.equal(browser.personal.unread,1);
 });

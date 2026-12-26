@@ -17,7 +17,7 @@
   </script>
   {{ end }}
 </head>
-<body{{ if and .IsPage (eq .Section "posts") }} data-post-path="{{ .RelPermalink }}" data-post-version="{{ .Lastmod.Unix }}"{{ end }} data-notification-bridge="{{ if site.Params.notifications.bridge }}true{{ else }}false{{ end }}" class="body-kind-{{ .Kind }} body-section-{{ .Section }}{{ if .IsHome }} body-home{{ end }}"{{ if site.Params.comments.enable }} data-waline-server-url="{{ site.Params.comments.serverURL }}"{{ end }}>
+<body{{ if and .IsPage (eq .Section "posts") }} data-post-path="{{ .RelPermalink }}" data-post-version="{{ .Lastmod.Unix }}"{{ end }} data-notification-bridge="{{ if site.Params.notifications.bridge }}true{{ else }}false{{ end }}" class="body-kind-{{ .Kind }} body-section-{{ .Section }}{{ if .IsHome }} body-home{{ end }}"{{ if site.Params.comments.enable }} data-waline-version="{{ readFile "static/vendor/waline.js" | md5 }}" data-waline-server-url="{{ site.Params.comments.serverURL }}"{{ end }}>
   {{ if not .IsHome }}
     {{ partial "reading-interior-nav.html" . }}
   {{ end }}

@@ -71,7 +71,7 @@ function decodeQuote(value) {
 
 export function reportLink(path, quote) {
   if (validQuote(quote) && publicPath(quote.page)) return quote.page + hashPrefix + encodeQuote(quote);
-  if (!/^\/(?:posts|lexicon|news)\/[a-z0-9-]+\/$/i.test(path)) return '/#feedback';
+  if (!/^\/(?:posts|lexicon|news|figures)\/[a-z0-9-]+\/$/i.test(path)) return '/#feedback';
   return validQuote(quote) ? path + hashPrefix + encodeQuote(quote) : path;
 }
 
@@ -88,12 +88,45 @@ export function unpackReport(original) {
   return {text:original, quote:null};
 }
 
-function rangeAt(root, start, length) {
+// Copy feedback changes while the user is reading. Keep it out of both
+// selection offsets and the DOM range used to highlight a saved report.
+function questionButton(root) {
+  const button = root.querySelector('.join-questions-copy');
+  if (!button) return null;
+  const before = document.createRange();
+  before.selectNodeContents(root);
+  before.setEndBefore(button);
+  return {button, at:before.toString().length, size:button.textContent.length};
+}
+
+export function locateQuestionQuote(text, quote, at) {
+  const current = locateQuoteRange(text, quote);
+  if (current) return current;
+  // Reconstruct the old context at the exact site of the button only.
+  let found = null;
+  for (const label of ['一键复制','已复制','请手动复制']) {
+    const match = locateQuoteRange(text.slice(0, at) + label + text.slice(at), quote);
+    if (!match) continue;
+    if (match.start >= at + label.length) match.start -= label.length;
+    else if (match.start + match.length > at) continue;
+    if (found && (found.start !== match.start || found.length !== match.length)) return null;
+    found = match;
+  }
+  return found;
+}
+
+function questionText(root, ui) {
+  const text = root.textContent;
+  return ui ? text.slice(0,ui.at) + text.slice(ui.at + ui.size) : text;
+}
+
+function rangeAt(root, start, length, ui) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   const end = start + length;
   let offset = 0, started = false;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (ui?.button.contains(node)) continue;
     const next = offset + node.length;
     if (!started && next > start) {
       range.setStart(node, start - offset);
@@ -106,6 +139,13 @@ function rangeAt(root, start, length) {
     offset = next;
   }
   return null;
+}
+
+export function revealQuote(target) {
+  for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+    if (parent.tagName === 'DETAILS') parent.open = true;
+  }
+  target.scrollIntoView({block:'center'});
 }
 
 export function mountCorrectionSelection(articleBody, openReport) {
@@ -158,11 +198,14 @@ export function mountCorrectionSelection(articleBody, openReport) {
       const start = document.createRange();
       start.selectNodeContents(body);
       start.setEnd(range.startContainer, range.startOffset);
-      const offset = start.toString().length;
+      const ui = questionButton(body);
+      if (ui && range.intersectsNode(ui.button)) return;
+      let offset = start.toString().length;
+      if (ui && offset >= ui.at + ui.size) offset -= ui.size;
       selectedText = range.toString();
       const end = offset + selectedText.length;
       const related = body === dialogContent && body.querySelector('.publication-term-articles');
-      const content = body.textContent;
+      const content = questionText(body, ui);
       const bodyEnd = related ? content.length - related.textContent.length : content.length;
       selected = makeQuote(end <= bodyEnd ? content.slice(0, bodyEnd) : content, offset, end);
       if (!selected) return;
@@ -182,7 +225,10 @@ export function mountCorrectionSelection(articleBody, openReport) {
     });
   };
   document.addEventListener('selectionchange', selectionChanged);
-  window.addEventListener('scroll', selectionChanged, {passive:true,capture:true});
+  window.addEventListener('scroll', () => {
+    // A normal scroll has no selection toolbar to reposition.
+    if (selected || !actions.hidden) selectionChanged();
+  }, {passive:true,capture:true});
   actions.addEventListener('pointerdown', event => event.preventDefault());
   copy.addEventListener('click', async () => {
     const text = selectedText;
@@ -214,21 +260,23 @@ export function mountCorrectionSelection(articleBody, openReport) {
       : quote.area === 'body' ? articleBody : null;
     const body = targetArea || (quote.page ? pageBody : articleBody || pageBody);
     const related = quote.area === 'body' && document.querySelector('.publication-term-articles');
-    const match = locateQuoteRange(body.textContent, quote, related?.textContent);
-    const range = match && rangeAt(body, match.start, match.length);
+    const ui = questionButton(body);
+    const match = ui ? locateQuestionQuote(questionText(body, ui), quote, ui.at)
+      : locateQuoteRange(body.textContent, quote, related?.textContent);
+    const range = match && rangeAt(body, match.start, match.length, ui);
     if (!range) {
       notice.textContent = '原文可能已修改，找不到这段引用：' + quote.text;
       notice.hidden = false;
       notice.scrollIntoView({block:'center'});
       return;
     }
+    revealQuote(range.startContainer.parentElement);
     if (globalThis.CSS?.highlights && typeof Highlight === 'function') CSS.highlights.set('report-correction', new Highlight(range));
     else {
       const selection = window.getSelection();
       selection?.removeAllRanges();
       selection?.addRange(range);
     }
-    range.startContainer.parentElement.scrollIntoView({block:'center'});
   }
   window.addEventListener('hashchange', jump);
   if (document.readyState === 'complete') jump();

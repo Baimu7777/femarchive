@@ -157,3 +157,27 @@ test('the service can reject a comment for other reasons without exposing the up
     assert.doesNotMatch(errmsg,/private-test|字符|字节|分段/);
   }
 });
+
+test('a confirmed comment or report with a missed notification shows a fixed warning once and stays successful', async t=>{
+  const warnings=[];
+  globalThis.window={alert:message=>warnings.push(message)};
+  globalThis.document={body:{dataset:{notificationBridge:'true'}}};
+  globalThis.localStorage={setItem(){}};
+  t.after(()=>{delete globalThis.window;delete globalThis.document;delete globalThis.localStorage;});
+  let writes=0, warn=true;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('session'))return Response.json({ok:true});
+    writes++;
+    return Response.json({errno:0,data:{objectId:writes},...(warn?{notificationWarning:'internal diagnostic'}:{})});
+  });
+  const send=async url=>(await submitComment('/api/comment',{method:'POST',body:JSON.stringify({comment:'内容',url})})).json();
+  assert.equal((await send(path)).data.objectId,1);
+  assert.equal((await send('/feedback/')).data.objectId,2);
+  warn=false;
+  assert.equal((await send(path)).data.objectId,3);
+  assert.equal(writes,3);
+  assert.equal(warnings.length,2);
+  assert.match(warnings[0],/评论已.*通知.*请勿重复/);
+  assert.match(warnings[1],/申报已.*通知.*请勿重复/);
+  assert.doesNotMatch(warnings.join(''),/diagnostic/);
+});
