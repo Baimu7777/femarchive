@@ -3,7 +3,7 @@
   {{ $docKicker := .Params.doc_kicker | default "ALLSIS DOC" }}
   {{ $metaTitle := .Params.meta_title | default "组务信息" }}
 
-  <main class="rules-page">
+  <div class="rules-page">
     <div class="shell document-shell">
       <article class="rules-document article-main{{ if eq $docPath "/rules" }} rules-document--join{{ end }}">
         {{ if eq $docPath "/rules" }}
@@ -49,5 +49,5 @@
     <button type="button" class="back-to-top" aria-label="回到页面顶部" data-back-to-top hidden>
       <span class="back-to-top__icon" aria-hidden="true"></span>
     </button>
-  </main>
+  </div>
 {{ end }}

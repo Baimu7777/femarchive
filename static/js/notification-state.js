@@ -27,3 +27,12 @@ export function updatePublicState(previous,items,now=Date.now()){
  for(const item of valid)if(!known.has(item.id)){if(!tracked.includes(item.kind)){known.add(item.id);continue;}notices.unshift({id:item.id,kind:item.kind,title:item.title,message:labels[item.kind],href:item.url,time:Date.parse(item.publishedAt)||now,read:false});known.add(item.id);}
  return {known:[...current.keys()],kinds:KINDS,items:notices.sort((a,b)=>b.time-a.time).slice(0,500),checked:now};
 }
+
+// A previously empty inbox can skip a round trip only for a known edition.
+// Always revalidate real entries before exposing a title or destination.
+export function canReuseBaseline(state, version, now = Date.now()) {
+  return Boolean(version && state?.version === version &&
+    Array.isArray(state.items) && state.items.length === 0 &&
+    Array.isArray(state.known) && state.known.length &&
+    Number.isFinite(state.checked) && state.checked <= now && now - state.checked < 600000);
+}

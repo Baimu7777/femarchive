@@ -1,4 +1,4 @@
-<dialog class="archive-notice-dialog" data-notice-dialog aria-labelledby="archive-notice-title">
+<dialog class="archive-notice-dialog" data-notice-dialog data-catalog-version="{{ (partialCached "notice-catalog.html" site).version }}" aria-labelledby="archive-notice-title">
 <header><h2 id="archive-notice-title">我的通知</h2><button type="button" data-notice-close aria-label="关闭通知">×</button></header>
 <div class="archive-notice-tabs" role="tablist" aria-label="通知类型">
   <button id="notice-personal-tab" role="tab" aria-selected="true" aria-controls="notice-panel" aria-describedby="notice-personal-help" data-notice-tab="personal">与我有关</button>

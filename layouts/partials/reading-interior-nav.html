@@ -12,6 +12,11 @@
       <summary>目录</summary>
       <div class="interior-toc__panel">{{ $toc | replaceRE `id="TableOfContents"` `aria-label="文章目录"` | safeHTML }}</div>
     </details>
+  {{ else if and .IsPage (eq .Section "posts") (ge (strings.CountRunes .Plain) 3000) }}
+    <details class="publication-index-menu interior-toc" data-interior-toc data-paragraph-menu hidden>
+      <summary>目录</summary>
+      <div class="interior-toc__panel"><nav aria-label="段落索引"><ol></ol></nav></div>
+    </details>
   {{ end }}
   <div class="reading-top-tools publication-home-tools">
     {{ partial "search-link.html" . }}

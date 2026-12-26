@@ -740,7 +740,25 @@
 }
 .home-hero__hint {
   justify-self: center;
+  width: clamp(168px, 13.5vw, 196px);
+  height: auto;
   color: var(--gazette-action);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero__arrow,
+  .home-hero__lines { animation: home-hint-dip 1.8s ease-in-out .3s 2; }
+  .home-hero__lines {
+    transform-origin: center;
+    animation-name: home-hint-gather;
+  }
+}
+@keyframes home-hint-dip {
+  40% { transform: translateY(6px); }
+  85% { transform: translateY(0); }
+}
+@keyframes home-hint-gather {
+  40% { transform: scaleX(.88); opacity: 1; }
+  85% { transform: scaleX(1); }
 }
 .home-hero__reading {
   width: min(100%, 56rem);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fittedWidth, originalLink, shouldOpen } from '../static/js/image-viewer.js';
+import { fittedWidth, originalLink, shouldOpen, viewerSources, retryOriginal } from '../static/js/image-viewer.js';
 
 test('100% fits the entire picture in the usable area without stretching a small image', () => {
   assert.equal(fittedWidth(1200, 900, 360, 660), 360);
@@ -27,4 +27,28 @@ test('normal clicks and keyboard activation open the viewer, modified links keep
   }
   assert.ok(!shouldOpen({type:'click', button:1}));
   assert.ok(!shouldOpen({type:'keydown', key:'ArrowRight'}));
+});
+
+test('the viewer opens the original source for generated previews and honors existing linked destinations', () => {
+  const base = 'https://archive.example/';
+  const image = {src:base+'images/original.png',currentSrc:base+'images/responsive/small.webp',
+    dataset:{responsiveOriginal:''}};
+  assert.deepEqual(viewerSources(image,null,base), {src:image.src,href:image.src});
+  assert.deepEqual(viewerSources(image,'/source/',base), {src:image.src,href:base+'source/'});
+  assert.deepEqual(viewerSources({...image,dataset:{}},null,base), {src:image.currentSrc,href:''});
+  assert.deepEqual(viewerSources({...image,dataset:{}},'javascript:alert(1)',base), {src:image.currentSrc,href:''});
+});
+
+test('a failed generated preview retries the original only once without touching authored choices', () => {
+  const picture = {src:'/images/full.jpg',srcset:'/images/responsive/test.webp 480w',sizes:'100vw',
+    dataset:{}, removeAttribute(name){ delete this[name]; }};
+  retryOriginal(picture);
+  assert.ok(picture.srcset);
+  picture.dataset.responsiveOriginal='';
+  retryOriginal(picture);
+  assert.equal(picture.srcset,undefined);
+  assert.equal(picture.sizes,undefined);
+  assert.equal(picture.src,'/images/full.jpg');
+  picture.removeAttribute = () => assert.fail('an original must not retry indefinitely');
+  retryOriginal(picture);
 });

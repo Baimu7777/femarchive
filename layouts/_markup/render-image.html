@@ -1,8 +1,21 @@
 {{- /* Reserve the image's natural aspect ratio while lazy loading. Only read local assets. */ -}}
 {{- $size := false -}}
+{{- $alt := .PlainText -}}
+{{- $caption := .Text -}}
 {{- if and (findRE `(?i)^/images/[^?#\\]+\.(png|jpe?g|gif|webp)$` .Destination) (not (in .Destination "..")) -}}
   {{- $path := printf "static%s" .Destination -}}
   {{- if fileExists $path -}}
+    {{- /* A caption belongs only to the reviewed image. Never edit a registered
+          manuscript or override text supplied by its author. */ -}}
+    {{- if and (not $alt) (not $caption) (eq .Page.Section "news") -}}
+      {{- $slug := .Page.Slug -}}
+      {{- with index (site.Data.news_image_captions | default dict) .Destination -}}
+        {{- if and (eq .page $slug) (eq .sha256 (crypto.SHA256 (os.ReadFile $path))) -}}
+          {{- $alt = .text -}}
+          {{- $caption = .text -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
     {{- with try (images.Config $path) -}}
       {{- with .Value }}{{ $size = . }}{{ end -}}
     {{- end -}}
@@ -11,13 +24,13 @@
 <figure class="article-figure">
   <img
     src="{{ .Destination | safeURL }}"
-    alt="{{ .PlainText }}"
+    alt="{{ $alt }}"
     {{ with .Title }}title="{{ . }}"{{ end }}
     {{ with $size }}width="{{ .Width }}" height="{{ .Height }}" style="width: {{ .Width }}px"{{ end }}
     loading="lazy"
     decoding="async"
   >
-  {{- with .Text }}
+  {{- with $caption }}
     <figcaption class="article-figure__caption">{{ . }}</figcaption>
   {{- end }}
 </figure>

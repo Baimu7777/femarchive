@@ -1,6 +1,15 @@
 /* 独立存档页不加载文库的通用样式。 */
-.article > h1 {
+/* 快照中的字体测量样本虽不可见，仍会把页面撑到数十万像素宽。 */
+body > div[id][style="visibility: hidden;"] > span[id][style^="font-size: 72px;"] {
+  display: none;
+}
+
+/* 长链接、引用和问卷回答都留在正文宽度内。 */
+#wrapper {
   overflow-wrap: anywhere;
+}
+
+.article > h1 {
   text-wrap: pretty;
   text-spacing-trim: space-all;
 }

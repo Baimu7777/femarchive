@@ -1,35 +1,25 @@
-{{- $pages := .pages -}}
-{{- $filters := slice (dict "name" "全部" "pages" $pages) -}}
-{{- range partial "reading-groups.html" $pages -}}
-  {{- $filters = $filters | append . -}}
-{{- end -}}
+{{- $filters := partial "reading-groups.html" .pages -}}
 <div data-home-posts>
-  {{ if gt (len $filters) 1 }}
+  {{ if $filters }}
     <div class="publication-post-filters" role="group" aria-label="筛选文章分类" hidden>
-      {{ range $index, $filter := $filters }}
-        <button type="button" value="{{ if $index }}{{ $filter.name }}{{ end }}" aria-controls="home-posts-{{ $index }}" aria-pressed="{{ eq $index 0 }}">
-          {{ $filter.name }}
-        </button>
+      <button type="button" value="" aria-controls="home-posts" aria-pressed="true">全部</button>
+      {{ range $filters }}
+        <button type="button" value="{{ .name }}" aria-controls="home-posts" aria-pressed="false">{{ .name }}</button>
       {{ end }}
     </div>
   {{ end }}
-  {{ range $index, $filter := $filters }}
-    <div id="home-posts-{{ $index }}" aria-label="{{ $filter.name }}文章" role="region"{{ if ne $index 0 }} hidden{{ end }}>
-      {{ with $filter.pages }}
-        <ul class="publication-catalog-list" data-publication-activity="{{ $.limit }}">
-          {{ range $position, $page := . }}
-            <li data-updated-at="{{ $page.Lastmod.UnixMilli }}" data-comment-path="{{ $page.Params.comment_path | default $page.RelPermalink }}"{{ if ge $position $.limit }} hidden{{ end }}>
-              {{ with $page }}
-              <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
-              {{ partial "publication-home-meta.html" (dict "page" .) }}
-              {{ with partial "preview-text.html" (dict "page" . "limit" 125) }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
-              {{ end }}
-            </li>
-          {{ end }}
-        </ul>
-      {{ else }}
-        <p class="publication-excerpt">此分类暂无文章。</p>
+  <div id="home-posts" aria-label="文章" role="region">
+    <ul class="publication-catalog-list" data-publication-activity="{{ .limit }}" data-post-pool>
+      {{ range $position, $page := .pages }}
+        {{ if eq $position $.limit }}<template data-more-articles>{{ end }}
+        <li data-updated-at="{{ .Lastmod.UnixMilli }}" data-comment-path="{{ .Params.comment_path | default .RelPermalink }}" data-groups="{{ partial "reading-categories.html" . | jsonify }}">
+          <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+          {{ partial "publication-home-meta.html" (dict "page" .) }}
+          {{ with partial "preview-text.html" (dict "page" . "limit" 125) }}<p class="publication-excerpt">{{ . }}</p>{{ end }}
+        </li>
       {{ end }}
-    </div>
-  {{ end }}
+      {{ if gt (len .pages) .limit }}</template>{{ end }}
+    </ul>
+    <p data-no-posts{{ if .pages }} hidden{{ end }}>此分类暂无文章。</p>
+  </div>
 </div>

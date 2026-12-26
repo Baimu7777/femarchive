@@ -158,6 +158,8 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     var report = dialog.querySelector("[data-feedback-editor]");
     if(report){report.dataset.page=entry.url;report.dispatchEvent(new Event("feedback-page-change"));}
     titleNode.textContent = entry.title;
+    var permalink = dialog.querySelector('[data-term-page]');
+    if (permalink) permalink.href = entry.url;
     var download = dialog.querySelector('[data-term-download]');
     if (download) download.href = '/downloads/?page=' + encodeURIComponent(entry.url);
     markNode.innerHTML = markFor(entry);
@@ -257,23 +259,82 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
   });
 
 
-  // A word matches on its own name, the names it is also written about under,
-  // and the opening of its explanation.
-  function haystack(entry) {
-    if (entry.search === undefined) {
-      entry.search = [entry.title].concat(entry.aliases || []).concat([entry.text || '']).join(' ').toLowerCase();
+  // A short preview is enough for hover. Only a search needs full definitions.
+  var results = root.querySelector('[data-lexicon-results]');
+  var directory = root.querySelector('.lexicon-index');
+  var failure = root.querySelector('[data-lexicon-error]');
+  var statusHint = count?.textContent;
+  var generation = 0;
+  var matches = null;
+  var search;
+
+  function searchTerms(restorePage) {
+    var ticket = ++generation;
+    matches = null;
+    if (failure) failure.hidden = true;
+    if (!restorePage) page = 1;
+    if (!query || !results) return apply(true);
+    apply(true);
+    Promise.all([window.loadLibrarySearch(), window.loadSectionIndex('/search/lexicon.json')])
+      .then(function ([tools, rows]) {
+        if (generation !== ticket) return;
+        search = tools.createSearch(query);
+        matches = search.rank(rows.filter(row => row.section === 'lexicon' && byUrl[row.url]));
+        apply(true);
+        browse?.restore();
+      })
+      .catch(function () {
+        if (generation !== ticket) return;
+        // Keep the embedded directory usable when the reader goes offline.
+        const words = query.normalize('NFKC').toLowerCase().split(/\s+/);
+        matches = entries.filter(entry => {
+          const text = [entry.title, ...(entry.aliases || []), entry.text].join(' ').normalize('NFKC').toLowerCase();
+          return words.every(word => text.includes(word));
+        });
+        search = null;
+        if (failure) failure.hidden = false;
+        apply(true);
+        browse?.restore();
+      });
+  }
+  failure?.querySelector('button').addEventListener('click', () => searchTerms(true));
+
+  function showResults() {
+    directory.hidden = true;
+    results.replaceChildren();
+    results.hidden = false;
+    if (!matches) {
+      count.textContent = '正在检索词条…';
+      empty.hidden = true;
+      renderPager(1);
+      return;
     }
-    return entry.search;
+    const subset = matches.filter(row => {
+      const entry = byUrl[row.url];
+      return (!letter || entry.initial === letter) && (!polarity || entry.polarity === polarity);
+    });
+    const pages = Math.max(1, Math.ceil(subset.length / PAGE_SIZE));
+    page = Math.min(pages, page);
+    for (const row of subset.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)) {
+      const entry = byUrl[row.url];
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = entry.url;
+      link.dataset.lexiconEntry = entry.url;
+      link.textContent = entry.title;
+      link.insertAdjacentHTML('beforeend', markFor(entry));
+      const snippet = document.createElement('p');
+      snippet.className = 'archive-card__summary';
+      if (search) snippet.innerHTML = search.excerpt(row);
+      else snippet.textContent = entry.text;
+      item.append(link, snippet);
+      results.append(item);
+    }
+    empty.hidden = subset.length > 0;
+    count.textContent = '找到 ' + subset.length + ' 条，共收录 ' + entries.length + ' 条';
+    renderPager(pages);
   }
 
-  function matches(link) {
-    if (!query) return true;
-    var entry = link && byUrl[link.getAttribute('data-lexicon-entry')];
-    return !!entry && haystack(entry).indexOf(query) !== -1;
-  }
-
-  // Only the numbers around the current page are worth showing once the
-  // directory grows; the gaps collapse into an ellipsis.
   function pageNumbers(pages) {
     var wanted = [1, pages, page - 1, page, page + 1];
     var kept = [];
@@ -322,12 +383,18 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
 
   function apply(keepPage) {
     if (!keepPage) page = 1;
+    if (results) {
+      if (query) return showResults();
+      results.hidden = true;
+      results.replaceChildren();
+      directory.hidden = false;
+    }
     var matched = [];
     directoryRows.forEach(function ({group, rows}) {
       if (letter && group.getAttribute('data-letter') !== letter) return;
       rows.forEach(function ({item, link}) {
         if (polarity && (!link || link.getAttribute('data-polarity') !== polarity)) return;
-        if (matches(link)) matched.push(item);
+        matched.push(item);
       });
     });
     var pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
@@ -344,7 +411,8 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
       if (group.hidden !== !any) group.hidden = !any;
     });
     if (empty) empty.hidden = matched.length !== 0;
-    if (count) count.textContent = '共收录 ' + matched.length + ' 个词语';
+    if (count) count.textContent = letter || polarity
+      ? '找到 ' + matched.length + ' 条，共收录 ' + entries.length + ' 条' : statusHint;
     renderPager(pages);
   }
 
@@ -370,7 +438,10 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
   }
 
   if (searchForm) {
-    searchForm.addEventListener('submit', function (event) { event.preventDefault(); });
+    searchForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (query && failure && !failure.hidden) searchTerms(true);
+    });
   }
   if (searchInput) {
     function updateQuery(event) {
@@ -379,7 +450,7 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
       var next = searchInput.value.trim().toLowerCase();
       if (next === query) return;
       query = next;
-      apply();
+      searchTerms(false);
     }
     searchInput.addEventListener('input', updateQuery);
     searchInput.addEventListener('compositionend', updateQuery);
@@ -435,7 +506,7 @@ import { commentMark, paintCommentMark } from './lexicon-talk.js';
     if (searchClear) searchClear.hidden = false;
   }
   page = previous?.page || 1;
-  apply(true);
+  searchTerms(true);
   // Restore only local entries still present in this edition of the catalog.
   if (Array.isArray(previous?.stack) && previous.stack.length && previous.stack.every(frame =>
     typeof frame?.url === 'string' && byUrl[frame.url] &&

@@ -1,6 +1,51 @@
 const prefix = 'femarchive:reading:v1:';
 const resumeHash = '#continue-reading';
 
+// Use existing paragraph openings as landmarks without editing the original
+// article, or treating old replies as sections written by its author.
+export function paragraphStops(lines) {
+  const stops = [];
+  let distance = 0;
+  const stride = Math.max(630, Math.floor(lines.join('').length / 8));
+  for (const [index, text] of lines.entries()) {
+    if (text === '评论交流区') {
+      stops.push(index);
+      break;
+    }
+    if (!text || /^https?:\/\//iu.test(text)) continue;
+    if (!stops.length || (distance >= stride && text.length >= 12)) {
+      stops.push(index);
+      distance = 0;
+    }
+    distance += text.length;
+  }
+  return stops;
+}
+
+function mountParagraphMenu(menu) {
+  const paragraphs = Array.from(document.querySelectorAll('.article-content > p'));
+  const lines = paragraphs.map(p => p.textContent.replace(/\s+/gu,' ').trim());
+  const boundary = paragraphs.findIndex(p => p.classList.contains('douban-comments-title'));
+  if (boundary >= 0) lines.splice(boundary, lines.length, '评论交流区');
+  const stops = paragraphStops(lines);
+  if (stops.length < 2) { menu.remove(); return; }
+  const list = menu.querySelector('ol');
+  for (const i of stops) {
+    const paragraph = paragraphs[i];
+    if (!paragraph.id) paragraph.id = 'reading-paragraph-' + (i + 1);
+    paragraph.classList.add('reading-stop');
+    const link = document.createElement('a');
+    link.href = '#' + encodeURIComponent(paragraph.id);
+    const chars = Array.from(lines[i]);
+    link.textContent = chars.length > 18 ? chars.slice(0,18).join('') + '…' : lines[i];
+    const item = document.createElement('li');
+    item.append(link);
+    list.append(item);
+  }
+  menu.hidden = false;
+  if (/^#reading-paragraph-\d+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
+
 export function readingFraction(top, height, header, viewport) {
   const distance = height - (viewport - header);
   if (distance <= 0) return 0;
@@ -258,6 +303,8 @@ function mountShelf(dialog) {
   const article = actions && mountArticle(actions);
   const items = dialog.querySelector('[data-reading-items]');
   const status = dialog.querySelector('[data-reading-status]');
+  const resume = dialog.querySelector('[data-reading-continue]');
+  let request = 0;
   const tabs = dialog.querySelectorAll('[data-reading-view]');
   let field = 'bookmark';
   let catalog;
@@ -265,9 +312,25 @@ function mountShelf(dialog) {
   function render() {
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.readingView === field));
     items.replaceChildren();
+    if (resume) resume.hidden = true;
     if (!catalog) return;
     let rows;
-    try { rows = readingList(localStorage, catalog, field); }
+    try {
+      rows = readingList(localStorage, catalog, field);
+      if (resume && field === 'bookmark') {
+        const next = readingList(localStorage, catalog, 'progress').find(row => row.progress?.fraction < 1);
+        if (next) {
+          resume.href = next.url + resumeHash;
+          resume.textContent = '继续阅读《' + next.title + '》 · ' + progressLabel(next.progress);
+          resume.hidden = false;
+          resume.onclick = article?.url === next.url ? event => {
+            event.preventDefault();
+            dialog.close();
+            article.continueReading();
+          } : null;
+        }
+      }
+    }
     catch {
       status.textContent = '当前浏览器无法读取书签和进度。';
       return;
@@ -320,17 +383,19 @@ function mountShelf(dialog) {
     article?.save();
     field = 'bookmark';
     dialog.showModal();
+    const version = ++request;
+    catalog = null;
     render();
-    if (catalog) return;
     status.textContent = '正在读取…';
     try {
-      const response = await fetch(dialog.dataset.indexUrl);
+      const response = await fetch(dialog.dataset.indexUrl, {cache:'no-cache', signal:AbortSignal.timeout(12000)});
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (!Array.isArray(data)) throw new Error();
+      if (request !== version) return;
       catalog = data;
       render();
-    } catch { status.textContent = '暂时无法读取文库目录，请关闭后重试。'; }
+    } catch { if (request === version) status.textContent = '暂时无法读取文库目录，请关闭后重试。'; }
   }
 
   for (const tab of tabs) tab.addEventListener('click', () => {
@@ -350,6 +415,8 @@ function mountShelf(dialog) {
 }
 
 if (typeof document !== 'undefined') {
+  const paragraphMenu = document.querySelector('[data-paragraph-menu]');
+  if (paragraphMenu) mountParagraphMenu(paragraphMenu);
   const dialog = document.querySelector('[data-reading-shelf]');
   if (dialog && typeof dialog.showModal === 'function') mountShelf(dialog);
 }

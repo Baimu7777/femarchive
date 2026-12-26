@@ -13,8 +13,11 @@
 {{ end }}
 {{ $used := slice }}
 {{ range $entries }}{{ $used = $used | append .initial }}{{ end }}
-<main class="archive-page"><div class="shell archive-shell"><section class="archive-panel publication-directory lexicon-directory">
-  <h1 class="interior-page-title">{{ .Title }}</h1>
+<div class="archive-page"><div class="shell archive-shell"><section class="archive-panel publication-directory lexicon-directory">
+  <div class="reading-directory-heading">
+    <h1 class="interior-page-title">{{ .Title }} <small>共 {{ len $entries }} 条</small></h1>
+    <button type="button" data-reading-open aria-haspopup="dialog" hidden>我的书签</button>
+  </div>
   {{ if $entries }}
   <section class="list-filter lexicon-search">
     <form class="local-filter search-box" role="search" data-lexicon-search>
@@ -23,9 +26,8 @@
     </form>
   </section>
   <div class="lexicon-toolbar">
-    <p>中文按拼音排列 · 数字归入 #</p>
     <div class="lexicon-polarity" role="group" aria-label="按词条取向筛选">
-      <button type="button" data-polarity="" aria-pressed="true">未选择</button>
+      <button type="button" data-polarity="" aria-pressed="true">全部立场</button>
       <button type="button" data-polarity="positive" aria-label="筛选女权立场"><span class="lexicon-symbol" aria-hidden="true">＋</span><span>女权立场</span></button>
       <button type="button" class="lexicon-negative" data-polarity="negative" aria-label="筛选反女权立场"><span class="lexicon-symbol" aria-hidden="true">－</span><span>反女权立场</span></button>
     </div>
@@ -38,8 +40,12 @@
       <button type="button" data-letter="{{ $letter }}" aria-pressed="false"{{ if not $has }} disabled{{ end }}>{{ $letter }}</button>
     {{ end }}
   </div>
-  <p class="lexicon-legend"><span><span class="lexicon-mark lexicon-mark--positive" aria-hidden="true">＋</span>女权立场</span><span><span class="lexicon-mark lexicon-mark--negative" aria-hidden="true">－</span>反女权立场</span><span>{{ partial "lexicon-event-mark.html" . }}事件</span></p>
-  <div class="lexicon-summary"><span data-lexicon-count>共收录 {{ len $entries }} 个词语</span><span class="muted">点击词语，展开了解 ↗</span></div>
+  <div class="lexicon-summary">
+    <span data-lexicon-count role="status">中文按拼音排列 · 数字归入 #</span>
+    <span class="lexicon-event-key">{{ partial "lexicon-event-mark.html" . }}事件</span>
+  </div>
+  <p data-lexicon-error hidden>暂时只能查词名、别名和释义开头。<button type="button">重试全文搜索</button></p>
+  <ul class="lexicon-list lexicon-results" data-lexicon-results hidden></ul>
   <div class="lexicon-index lexicon-index--columns">
     {{ range $letter := $letters }}
       {{ $group := where $entries "initial" $letter }}
@@ -61,7 +67,7 @@
   </nav>
   <dialog class="lexicon-dialog" aria-label="词语详情">
     <div class="lexicon-dialog__bar">
-      <nav class="lexicon-crumb"><button type="button" data-lexicon-back hidden>← 返回上一个</button><span>词条 / 词语详情</span></nav>
+      <nav class="lexicon-crumb"><button type="button" data-lexicon-back hidden>← 返回上一个</button><a data-term-page>单独打开 ↗</a></nav>
       <button type="button" class="lexicon-close" data-lexicon-close aria-label="关闭">×</button>
     </div>
     <div class="lexicon-dialog__body">
@@ -87,5 +93,5 @@
   {{ else }}
     <p class="empty-state">词条正在整理中。</p>
   {{ end }}
-</section></div></main>
+</section></div></div>
 {{ end }}

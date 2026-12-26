@@ -22,14 +22,14 @@
     {{ partial "reading-interior-nav.html" . }}
   {{ end }}
   <main class="site-main">
-    {{ if not .IsHome }}
+    {{ if .IsPage }}
       <div class="shell"><p class="report-selection-hint">选中页面文字，可复制或纠错。</p></div>
     {{ end }}
     {{ block "main" . }}{{ end }}
   </main>
 {{ partial "footer.html" . }}
 {{ partial "notification-center.html" . }}
-{{ if or .IsHome (eq .Section "posts") (and .IsPage (in (slice "news" "figures" "group-affairs" "lexicon") .Section)) }}
+{{ if or .IsHome (in (slice "posts" "news" "figures" "lexicon") .Section) (and .IsPage (eq .Section "group-affairs")) }}
   {{ partial "reading-shelf.html" . }}
 {{ end }}
 {{ if $viewImages }}{{ partial "image-viewer.html" . }}{{ end }}

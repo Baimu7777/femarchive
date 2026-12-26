@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,16 @@ test('display excerpts skip bare links, captions and imported replies and leave 
   const put = (file, data) => writeFileSync(join(dir,file),data);
   copyFileSync('layouts/_markup/render-image.html', join(dir,'layouts/_markup/render-image.html'));
   put('static/images/sample.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWuoAAAAASUVORK5CYII=', 'base64'));
+  const sample=readFileSync(join(dir,'static/images/sample.png'));
+  const sha256=createHash('sha256').update(sample).digest('hex');
+  put('static/images/replaced.png',sample);
+  put('data/news_image_captions.json',JSON.stringify({
+    '/images/sample.png':{page:'123',sha256,text:'活动网点'},
+    '/images/replaced.png':{page:'123',sha256:'0'.repeat(64),text:'过期图说'},
+  }));
+  mkdirSync(join(dir,'content/news'));
+  put('content/news/one.md','---\ntitle: 图说测试\nslug: "123"\n---\n![](/images/sample.png)\n\n![原有说明](/images/sample.png)\n\n![](/images/replaced.png)');
+  put('content/news/two.md','---\ntitle: 其它报道\nslug: "124"\n---\n![](/images/sample.png)');
   copyFileSync('layouts/index.json.json', join(dir,'layouts/index.json.json'));
   put('hugo.toml', 'baseURL="https://example.test/"\n[outputs]\nhome=["HTML", "JSON"]\n[markup.goldmark.renderer]\nunsafe=true\n');
   put('data/reading_categories.json','[{"name":"Herstory","articles":[]},{"name":"女思女论","articles":[]}]');
@@ -35,6 +46,7 @@ test('display excerpts skip bare links, captions and imported replies and leave 
   article('5','categories: [Herstory]\ndraft: true');
   article('6','categories: [女思女论]','![不该进入摘要的图片说明](/images/sample.png)\n\n正文从这句话开始，图片标记不得出现在文章摘要。');
   article('7','categories: [女思女论]', '例子中含有 &quot;英文引号&quot; &amp; 符号。');
+  article('10', 'categories: [女思女论]\nhistory_id: /posts/prior/\nmerged_from: ["/posts/older/"]', '原文'.repeat(440) + '全国妇联');
   article('9','categories: [女思女论]', "Women&#39;s rights, &amp; the literal text &amp;quot;.");
   mkdirSync(join(dir,'layouts/shortcodes'));
   for (const name of ['card','quote','quote-center','commentsection']) {
@@ -64,7 +76,25 @@ test('display excerpts skip bare links, captions and imported replies and leave 
   assert.equal(getPost(7).preview, '例子中含有 "英文引号" & 符号。');
   assert.equal(getPost(7).summary, getPost(7).preview);
   assert.equal(getPost(9).summary, "Women's rights, & the literal text &quot;.");
+  const publicData = file => JSON.parse(readFileSync(join(dir, 'public',file),'utf8'));
+  const shelf = publicData('reading.json');
+  assert.deepEqual(shelf.find(item => item.url==='/posts/10/'), {
+    title:'标题10',url:'/posts/10/',historyId:'/posts/prior/',mergedFrom:['/posts/older/']
+  });
+  assert.ok(shelf.every(row => !('content' in row) && row.url!=='/posts/5/'));
+  for (const kind of ['news','figures','lexicon','posts']) {
+    assert.deepEqual(publicData('search/'+kind+'.json'), index.filter(row => row.section===kind));
+  }
+  assert.ok(getPost(10).summary.length<=130);
+  assert.ok(getPost(10).content.endsWith('全国妇联'));
   const read = id => readFileSync(join(dir,'public/posts/' + id + '/index.html'),'utf8');
+  const news = readFileSync(join(dir,'public/news/123/index.html'),'utf8');
+  assert.match(news,/alt="活动网点"/);
+  assert.match(news,/<figcaption[^>]*>活动网点<\/figcaption>/);
+  assert.match(news,/alt="原有说明"/);
+  assert.doesNotMatch(news,/过期图说/);
+  assert.match(index.find(row=>row.url==='/news/123/').content,/活动网点/);
+  assert.doesNotMatch(index.find(row=>row.url==='/news/124/').content,/活动网点/);
   const imagePost = read(6);
   assert.match(imagePost, /<aside>正文从这句话开始，图片标记不得出现在文章摘要。<\/aside>/);
   assert.match(imagePost, /<img\b[^>]*\bwidth="1"[^>]*\bheight="1"/);

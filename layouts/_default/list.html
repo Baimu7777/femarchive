@@ -8,17 +8,21 @@
 
   {{ $isFigures := eq .Section "figures" }}
   {{ $desc := cond $isFigures "浏览人物与相关资料。" "按时间浏览全部文章，也可以用关键词快速筛选。" }}
-  <main class="archive-page">
+  <div class="archive-page">
     <div class="shell archive-shell">
       <section class="archive-panel{{ if $isFigures }} publication-directory{{ end }}">
+        {{ if $isFigures }}
+          <div class="reading-directory-heading"><h1 class="interior-page-title">{{ .Title }}</h1><button type="button" data-reading-open aria-haspopup="dialog" hidden>我的书签</button></div>
+        {{ else }}
         <div class="archive-heading">
           <span class="archive-heading__kicker">{{ if $isFigures }}WOMAN FILES{{ else }}ALL ARTICLES{{ end }}</span>
           <h1 class="archive-heading__title">{{ .Title }}</h1>
           <p class="archive-heading__desc">{{ .Description | default $desc }}</p>
         </div>
 
+        {{ end }}
         {{ partial "archive-list-body.html" (dict "page" . "paginator" $paginator) }}
       </section>
     </div>
-  </main>
+  </div>
 {{ end }}

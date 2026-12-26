@@ -1,4 +1,4 @@
-import {wantSession} from './notification-state.js';
+import {wantSession} from './notification-state.js?v=2';
 import {commentSizeError} from './comment-limits.js';
 
 // Check once before asking for a challenge, then include the actual token

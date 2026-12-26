@@ -1,8 +1,8 @@
-import {sessionWanted} from './notification-state.js';
+import {sessionWanted} from './notification-state.js?v=2';
 import {mountCorrectionSelection,packReport,reportLink,unpackReport} from './correction-anchor.js?v=4';
 import {groupReports, reportFloors} from './report-threads.js?v=3';
 import {loadTurnstile as captchaReady} from './turnstile-loader.js';
-import {submitComment} from './notification-transport.js?v=guest-1';
+import {submitComment} from './notification-transport.js?v=guest-2';
 import {readComments} from './comment-read.js?v=guest-2';
 export const REPORT_CACHE_TTL = 5 * 60 * 1000;
 const cacheKey = server => `archive-reports:v4:${server}`;
@@ -162,6 +162,28 @@ async function reportOperation(operation, method, data) {
   return result.data;
 }
 const updateReport=data=>reportOperation('report-edit','PATCH',data);
+
+const reportNumber=value=>typeof value==='string' && /^\d+$/.test(value) ? Number(value) : value;
+
+export function reportCounts(data,size){
+  const counts=(Array.isArray(data)?data:[data]).map(reportNumber);
+  if(counts.length!==size || counts.some(n=>!Number.isSafeInteger(n)||n<0)){
+    throw Error('Incomplete report counts');
+  }
+  return counts;
+}
+
+export async function loadReportPage(source, requestPage) {
+  const query='?path='+encodeURIComponent(reportPath(source.path))+
+    '&pageSize=10&page='+source.page+'&sortBy=insertedAt_desc&lang=zh-CN';
+  const data=await requestPage(query);
+  if(!Array.isArray(data?.data))throw Error('Incomplete report page');
+  const entries=data.data.map(comment=>({comment,path:source.path}));
+  const total=reportNumber(data.totalPages);
+  source.total=entries.length && Number.isSafeInteger(total) && total>=source.page ? total : source.page;
+  source.page++;
+  return entries;
+}
 
 async function mountHome(root){
   const catalog=JSON.parse(root.querySelector('[data-report-catalog]').textContent), list=root.querySelector('[data-report-list]'), status=root.querySelector('[data-report-list-status]'), more=root.querySelector('[data-report-more]');
@@ -395,48 +417,74 @@ async function mountHome(root){
       const keepPrevious=path=>{
         nextRecords.push(...records.filter(record=>record.path===path));
       };
-      if(reset){
-        for(let offset=0;offset<catalog.length;offset+=20){
-          const batch=catalog.slice(offset,offset+20);
-          try{
-            const query='?type=count&url='+encodeURIComponent(batch.map(source=>reportPath(source.path)).join(','))+'&lang=zh-CN';
-            const counts=await request(root.dataset.server,query);
-            if(!Array.isArray(counts)||counts.length!==batch.length)throw Error('Incomplete report counts');
-            batch.forEach((source,i)=>{
-              if(Number(counts[i])>0)nextSources.push({...source,page:1,total:1});
-            });
-          }catch{
-            for(const source of batch){
-              failedPaths.add(source.path);
-              keepPrevious(source.path);
-              const previous=previousSources.get(source.path);
-              if(previous)nextSources.push({...previous});
-            }
+      async function fetchPage(source){
+        const firstPage=reset && source.page===1;
+        try{
+          const entries=await loadReportPage(source,query=>request(root.dataset.server,query));
+          if(firstPage)nextRecords=nextRecords.filter(record=>record.path!==source.path);
+          nextRecords.push(...entries);
+        }catch{
+          failedPaths.add(source.path);
+          if(firstPage&&!nextRecords.some(record=>record.path===source.path))keepPrevious(source.path);
+        }
+      }
+
+      // A deep link already identifies a public source. Read that discussion
+      // before waiting on counts for unrelated pages. Do not cache a partial list.
+      const target=reset && linkedReport && lookup.get(linkedReport.path);
+      let focused;
+      if(target){
+        const source={...target,page:1,total:1};
+        nextSources.push(source);
+        while(linkedReport?.path===target.path && source.page<=source.total){
+          await fetchPage(source);
+          if(failedPaths.has(source.path)||linkedReport?.path!==target.path)break;
+          if(!nextRecords.length)break;
+          records=nextRecords.concat(records.filter(record=>record.path!==target.path));
+          draw();
+          const id=linkedReport.hash.slice(1);
+          if(revealReport()){
+            focused=document.getElementById(id);
+            break;
           }
         }
       }
-      const pending=nextSources.filter(source=>source.page<=source.total && (onlyPath===null||source.path===onlyPath));
-      for(let offset=0;offset<pending.length;offset+=4){
-        await Promise.all(pending.slice(offset,offset+4).map(async source=>{
+      if(reset){
+        const others=target?catalog.filter(source=>source.path!==target.path):catalog;
+        const batches=[];
+        for(let offset=0;offset<others.length;offset+=20)batches.push(others.slice(offset,offset+20));
+        const readBatch=async batch=>{
           try{
-            const query='?path='+encodeURIComponent(reportPath(source.path))+
-              '&pageSize=10&page='+source.page+'&sortBy=insertedAt_desc&lang=zh-CN';
-            const data=await request(root.dataset.server,query);
-            if(!Array.isArray(data?.data))throw Error('Incomplete report page');
-            const entries=data.data.map(comment=>({comment,path:source.path}));
-            source.total=entries.length && Number.isSafeInteger(data.totalPages) ? data.totalPages : source.page;
-            if(reset&&source.page===1)nextRecords=nextRecords.filter(record=>record.path!==source.path);
-            source.page++;
-            nextRecords.push(...entries);
+            const query='?type=count&url='+encodeURIComponent(batch.map(source=>reportPath(source.path)).join(','))+'&lang=zh-CN';
+            const counts=reportCounts(await request(root.dataset.server,query),batch.length);
+            return batch.filter((_,i)=>counts[i]>0).map(source=>({...source,page:1,total:1}));
           }catch{
-            failedPaths.add(source.path);
-            if(reset&&source.page===1&&!nextRecords.some(record=>record.path===source.path)){
-              keepPrevious(source.path);
-            }
+            for(const source of batch){failedPaths.add(source.path);keepPrevious(source.path);}
+            return batch.map(source=>previousSources.get(source.path)).filter(Boolean);
           }
-        }));
+        };
+        for(let i=0;i<batches.length;i+=2){
+          const rows=await Promise.all(batches.slice(i,i+2).map(readBatch));
+          nextSources.push(...rows.flat());
+        }
       }
+      const pending=nextSources.filter(source=>source.path!==target?.path &&
+        source.page<=source.total && (onlyPath===null||source.path===onlyPath));
+      for(let offset=0;offset<pending.length;offset+=4){
+        await Promise.all(pending.slice(offset,offset+4).map(fetchPage));
+      }
+      const focusTarget=focused && document.activeElement===focused && !activeReply;
+      const top=focusTarget && focused.getBoundingClientRect().top;
       sources=nextSources;records=nextRecords;draw();
+      if(focusTarget){
+        const updated=document.getElementById(focused.id);
+        if(updated && list.contains(updated)){
+          if(updated.closest('[hidden]')){expanded=true;updateVisibility();}
+          updated.tabIndex=-1;
+          updated.focus({preventScroll:true});
+          window.scrollBy({top:updated.getBoundingClientRect().top-top,behavior:'instant'});
+        }
+      }
       incomplete ||= failedPaths.size>0;
       if(incomplete)status.textContent=records.length?'部分申报暂时无法读取。':'申报暂时无法读取，请稍后再来。';
       else saveCache();

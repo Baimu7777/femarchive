@@ -1,4 +1,4 @@
-import {updatePublicState,safeNoticeURL,sessionWanted,wantSession} from './notification-state.js';
+import {updatePublicState,safeNoticeURL,sessionWanted,wantSession,canReuseBaseline} from './notification-state.js?v=2';
 const dialog=document.querySelector('[data-notice-dialog]');
 if(dialog){
  const list=dialog.querySelector('[data-notice-list]'),status=dialog.querySelector('[data-notice-status]'),unread=dialog.querySelector('[data-notice-unread]'),all=dialog.querySelector('[data-notice-read-all]'),more=dialog.querySelector('[data-notice-more]');
@@ -6,7 +6,6 @@ if(dialog){
  const publicKey='archive-notice-updates:v1';
  const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
  const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
- let catalogChecked=false;
  let updates=read(publicKey),personal={items:[],unread:0,through:0,nextCursor:null},tab='personal',error='',scope='',busy=false,lastCheck=0,nextCursor=null,expandedId=null,personalReady=false;
  const marking=new Set();
  // The inbox is read when the page opens, when the visitor comes back to the
@@ -14,6 +13,7 @@ if(dialog){
  // minutes, not every minute: each read is a server function and a storage read.
  const CHECK_EVERY=300000;
  if(updates&&(!Array.isArray(updates.items)||!Array.isArray(updates.known)))updates=null;
+ let catalogChecked=canReuseBaseline(updates,dialog.dataset.catalogVersion);
  const enabled=document.body.dataset.notificationBridge==='true';
  const visibleUpdates=()=>catalogChecked ? updates?.items||[] : [];
  const publicUnread=()=>visibleUpdates().filter(x=>!x.read).length;
@@ -35,7 +35,7 @@ if(dialog){
   list.dataset.tab=tab;
   for(const note of helpNotes)note.hidden=note.dataset.noticeHelp!==tab;
   badges();const items=rows();list.replaceChildren();const count=tab==='updates'?publicUnread():personal.unread;unread.textContent=tab==='personal'?(!enabled?'互动通知尚未启用':!personalReady?'正在更新通知':`${count} 条未读`):`${count} 条未读`;all.disabled=!count||busy||(tab==='personal'&&!personalReady);more.hidden=tab!=='personal'||!nextCursor;
-  status.textContent=tab==='personal'&&!enabled?'互动通知暂未启用。你可以在“文库更新”中查看新内容提醒。':error||(tab==='personal'&&!personalReady?'正在读取互动通知…':items.length?'':'暂时没有通知。');
+  status.textContent=tab==='personal'&&!enabled?'互动通知暂未启用。你可以在“文库更新”中查看新内容提醒。':error||(tab==='personal'&&!personalReady?'正在读取互动通知…':items.length?'':tab==='updates'?(catalogChecked?'从首次访问起提醒新收录。暂时没有新内容，往期内容可在各栏目查看。':'正在读取文库更新…'):'暂时没有通知。');
   for(const item of items){const li=document.createElement('li');li.dataset.id=item.id;li.classList.toggle('is-unread',!item.read);const button=document.createElement('button');button.type='button';button.className='archive-notice-item';button.setAttribute('aria-expanded',String(expandedId===tab+':'+item.id));const title=document.createElement('strong');title.textContent=item.title;const time=document.createElement('time');time.textContent=new Date(item.time).toLocaleString('zh-CN');const message=document.createElement('span');message.className='archive-notice-message';message.textContent=item.message;button.append(title,time,message);li.append(button);const href=safeNoticeURL(item.href);if(href){const link=document.createElement('a');link.className='archive-notice-source';link.href=href;link.textContent='查看内容 →';link.hidden=expandedId!==tab+':'+item.id;link.addEventListener('click',event=>{
     dialog.close();
     if(link.hash.startsWith('#report-') && link.href===location.href){
@@ -79,7 +79,7 @@ if(dialog){
      if(!Array.isArray(feed.items)||feed.count!==feed.items.length)throw Error();
      const next=updatePublicState(updates,feed.items);
      if(!next||next===updates)throw Error();
-     updates=next;catalogChecked=true;write(publicKey,updates);
+     updates={...next,version:feed.version};catalogChecked=true;write(publicKey,updates);
     }catch{catalogError='文库更新暂时无法读取。';}
    }
    if(enabled&&sessionWanted(localStorage)){
@@ -99,5 +99,13 @@ if(dialog){
  for(const button of dialog.querySelectorAll('[data-notice-tab]'))button.addEventListener('click',()=>{tab=button.dataset.noticeTab;for(const other of dialog.querySelectorAll('[data-notice-tab]'))other.setAttribute('aria-selected',String(other===button));dialog.querySelector('[role=tabpanel]').setAttribute('aria-labelledby',button.id);render();});
  all.addEventListener('click',async()=>{if(tab==='updates'){updates.items=updates.items.map(x=>({...x,read:true}));write(publicKey,updates);render();return;}if(busy)return;busy=true;const through=personal.through;try{await api('',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({through})});personal.items=personal.items.map(x=>x.id<=through?{...x,read:true}:x);await readInbox();}catch(e){error=e.message;}finally{busy=false;render();}});
  more.addEventListener('click',()=>refresh(true,nextCursor));
- const visible=()=>{if(document.visibilityState==='visible')refresh();};document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('storage',event=>{if(event.key===publicKey){updates=read(publicKey);render();}});setInterval(visible,CHECK_EVERY);render();refresh();
+ const visible=()=>{if(document.visibilityState==='visible')refresh();};document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('storage',event=>{if(event.key===publicKey){
+   const next=read(publicKey);
+   // Ignore a stale page writing the old edition back to shared storage.
+   if(next?.version && updates?.version && next.version!==updates.version){
+     if(next.checked>updates.checked)refresh(true);
+     return;
+   }
+   updates=next;render();
+ }});setInterval(visible,CHECK_EVERY);render();refresh();
 }

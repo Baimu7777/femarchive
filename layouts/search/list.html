@@ -1,7 +1,7 @@
 {{ define "main" }}
-  <main class="archive-page">
+  <div class="archive-page">
     <div class="shell archive-shell">
-      <section class="archive-panel search-shell" data-search-page data-index-url="{{ "/index.json" | relLangURL }}">
+      <section class="archive-panel search-shell" data-search-page data-pageviews="{{ if site.Params.comments.pageview }}true{{ else }}false{{ end }}" data-index-url="{{ "/index.json" | relLangURL }}">
         <div class="archive-heading">
           <h1 class="archive-heading__title">{{ .Title }}</h1>
           <p class="archive-heading__desc">{{ with .Description }}{{ . }}{{ else }}{{ end }}</p>
@@ -32,7 +32,7 @@
         <p id="searchEmpty" class="empty-state" hidden>没有找到匹配内容。</p>
       </section>
     </div>
-  </main>
+  </div>
 {{ end }}
 
 {{ define "scripts" }}

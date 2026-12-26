@@ -2,7 +2,7 @@
   {{ $plural := .Data.Plural | default "taxonomy" }}
   {{ $kicker := cond (eq $plural "categories") "CATEGORIES" "TAGS" }}
 
-  <main class="terms-page">
+  <div class="terms-page">
     <div class="shell archive-shell">
       <section class="archive-panel">
         <div class="archive-heading">
@@ -42,5 +42,5 @@
         </div>
       </section>
     </div>
-  </main>
+  </div>
 {{ end }}

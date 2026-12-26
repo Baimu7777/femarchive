@@ -13,6 +13,21 @@ export function originalLink(value, base) {
   return '';
 }
 
+// Generated previews keep the full-resolution asset in src, including for
+// offline downloads. Authored <picture> choices still use the browser's pick.
+export function viewerSources(image, anchor, base) {
+  const original = image.dataset.responsiveOriginal !== undefined && originalLink(image.src, base);
+  return {src: original || image.currentSrc || image.src, href: originalLink(anchor, base) || original || ''};
+}
+
+// A browser that cannot decode a preview, or a missing variant, can still
+// display the original. Removing srcset makes this a one-time fallback.
+export function retryOriginal(image) {
+  if (image?.dataset?.responsiveOriginal === undefined || !image.srcset) return;
+  image.removeAttribute('srcset');
+  image.removeAttribute('sizes');
+}
+
 export function shouldOpen(event) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
   return event.type === 'click' ? event.button === 0 : event.key === 'Enter' || event.key === ' ';
@@ -67,13 +82,13 @@ function mount(dialog) {
     }
     if (!image?.matches?.(pictures) || image.closest(excluded) || !image.naturalWidth || image.hidden) return;
     const anchor = image.closest('a[href]');
-    const href = originalLink(anchor?.getAttribute('href'), document.baseURI);
+    const {src, href} = viewerSources(image, anchor?.getAttribute('href'), document.baseURI);
     event.preventDefault();
     trigger = anchor || image;
     link.hidden = !href;
     if (href) link.href = href;
     picture.alt = image.alt;
-    picture.src = image.currentSrc || image.src;
+    picture.src = src;
     dialog.showModal();
     document.documentElement.classList.add('viewing-image');
     zoom(100);
@@ -118,4 +133,10 @@ function mount(dialog) {
   });
 }
 
-if (typeof document !== 'undefined') mount(document.querySelector('[data-image-viewer]'));
+if (typeof document !== 'undefined') {
+  document.addEventListener('error', event => retryOriginal(event.target), true);
+  document.querySelectorAll('img[data-responsive-original][srcset]').forEach(image => {
+    if (image.complete && !image.naturalWidth) retryOriginal(image);
+  });
+  mount(document.querySelector('[data-image-viewer]'));
+}

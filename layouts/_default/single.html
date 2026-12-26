@@ -6,7 +6,7 @@
   {{ $hasTOC := gt (len (findRE "<li" (printf "%s" $toc))) 0 }}
   {{ $singleColumn := or $hasTOC (eq .Params.doc_path "/affairs") }}
 
-  <main class="article-page">
+  <div class="article-page">
     <div class="shell {{ if $singleColumn }}document-shell{{ else }}article-layout{{ end }}">
       <div class="article-column">
         <article class="article-main">
@@ -106,5 +106,5 @@
     <button type="button" class="back-to-top article-jump" aria-label="回到页面顶部" data-back-to-top hidden>
       <span class="back-to-top__icon" aria-hidden="true"></span>
     </button>
-  </main>
+  </div>
 {{ end }}

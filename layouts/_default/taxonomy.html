@@ -6,7 +6,7 @@
   {{ $pages = sort $pages "Date" "desc" }}
   {{ $paginator := .Paginate $pages }}
 
-  <main class="archive-page">
+  <div class="archive-page">
     <div class="shell archive-shell">
       <section class="archive-panel archive-panel--plain">
         <div class="archive-heading archive-heading--simple">
@@ -41,5 +41,5 @@
         <div id="taxonomyPagination">{{ template "_internal/pagination.html" . }}</div>
       </section>
     </div>
-  </main>
+  </div>
 {{ end }}

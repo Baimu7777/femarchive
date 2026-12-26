@@ -13,7 +13,7 @@
       <div class="archive-card__meta">
         <span class="archive-card__author">{{ $authorText }}</span>
         <span>
-          {{ $page.Date.Format "2006.01.02" }}
+          {{ if eq $page.Section "figures" }}收录 {{ end }}{{ $page.Date.Format "2006.01.02" }}
           {{ if and (eq $page.Section "posts") (isset $page.Params "lastmod") ($page.Lastmod.After $page.Date) }}
             <strong hidden data-update-path="{{ $page.RelPermalink }}" data-update-version="{{ $page.Lastmod.Unix }}" title="正文更新于 {{ $page.Lastmod.Format "2006.01.02" }}">正文更新</strong>
           {{ end }}
@@ -21,14 +21,15 @@
       </div>
     </div>
 
-    <h3 class="archive-card__title">{{ $page.Title }}{{ if eq $page.Section "posts" }}<span class="post-new-label" data-new-post-path="{{ $page.RelPermalink }}" data-published-at="{{ $page.Date.Unix }}" hidden>新帖</span>{{ end }}</h3>
+    {{- $summary := partial "preview-text.html" (dict "page" $page "limit" 110) -}}
+    <h3 class="archive-card__title">{{ $page.Title }}{{ if eq $page.Section "figures" }}{{ with findRE "(?:1[5-9][0-9]{2}|20[0-9]{2})\\s*[–—－~-]\\s*(?:1[5-9][0-9]{2}|20[0-9]{2})" $summary 1 }} <small class="life-years">{{ index . 0 }}</small>{{ end }}{{ end }}{{ if eq $page.Section "posts" }}<span class="post-new-label" data-new-post-path="{{ $page.RelPermalink }}" data-published-at="{{ $page.Date.Unix }}" hidden>新帖</span>{{ end }}</h3>
     {{ if or $tags (and $news $categories) }}
       <div class="archive-chip-row archive-card__tags">
         {{ if $news }}{{ range first 2 $categories }}<span class="chip chip--category">{{ . }}</span>{{ end }}{{ end }}
         {{ range $tags }}<span class="chip chip--tag">#{{ . }}</span>{{ end }}
       </div>
     {{ end }}
-    <p class="archive-card__summary">{{ partial "preview-text.html" (dict "page" $page "limit" 110) }}</p>
+    <p class="archive-card__summary">{{ $summary }}</p>
 
     <div class="archive-card__foot">
       <div class="archive-card__foot-right">

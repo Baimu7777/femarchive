@@ -29,12 +29,14 @@
         partial. Decode each once so the index contains the displayed text. */ -}}
   {{- $summary := partial "preview-text.html" (dict "page" $page "limit" 10000) | htmlUnescape -}}
   {{- if not $page.Description -}}{{- $summary = $summary | htmlUnescape -}}{{- end -}}
+  {{- $body := $content | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace -}}
+  {{- if or $body $page.Description -}}{{- $summary = substr $summary 0 130 -}}{{- end -}}
   {{- $entry := dict
     "title" $page.Title "url" $page.RelPermalink "section" $section "type" (index $types $section)
     "author" $authorText "date" $date "commentPath" ($page.Params.comment_path | default $page.RelPermalink)
     "aliases" ($page.Params.aliases | default (slice)) "description" ($page.Description | default "" | plainify)
     "summary" $summary
-    "content" ($content | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace)
+    "content" $body
     "readingCategories" (partial "reading-categories.html" $page)
     "categories" (default (slice) $page.Params.categories) "tags" (partial "publication-tags.html" $page) -}}
   {{- with $page.Params.history_id -}}{{- $entry = merge $entry (dict "historyId" .) -}}{{- end -}}
@@ -43,6 +45,24 @@
     {{- $entry = merge $entry (dict "preview" (partial "preview-text.html" (dict "page" $page "limit" 125) | htmlUnescape)) -}}
   {{- end -}}
   {{- $entries = $entries | append $entry -}}
+{{- end -}}
+{{- /* Publish derived files from the exact same public rows, including unlisted
+       lexicon entries and the identifiers of merged or reclassified articles.
+       The shelf contains no article text or local reading state. */ -}}
+{{- $shelf := slice -}}
+{{- $kinds := slice "posts" "news" "figures" "lexicon" "group-affairs" -}}
+{{- range $entries -}}
+  {{- if in $kinds .section -}}
+    {{- $row := dict "url" .url "title" .title -}}
+    {{- with .historyId -}}{{- $row = merge $row (dict "historyId" .) -}}{{- end -}}
+    {{- with .mergedFrom -}}{{- $row = merge $row (dict "mergedFrom" .) -}}{{- end -}}
+    {{- $shelf = $shelf | append $row -}}
+  {{- end -}}
+{{- end -}}
+{{- $readingURL := (resources.FromString "reading.json" ($shelf | jsonify)).RelPermalink -}}
+{{- range $kinds -}}
+  {{- $rows := where $entries "section" . -}}
+  {{- $indexURL := (resources.FromString (printf "search/%s.json" .) ($rows | jsonify)).RelPermalink -}}
 {{- end -}}
 {{- range site.Data.allsis.items -}}
   {{- if and (findRE `^/allsis/topics/[0-9]+/([0-9]+/)?$` .localUrl) (fileExists (printf "static%sindex.html" .localUrl)) -}}

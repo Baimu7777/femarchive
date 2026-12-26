@@ -1,4 +1,4 @@
-import { latestArticleComments } from './article-activity.js';
+import { latestArticleComments } from './article-activity.js?v=2';
 import { paintCommentMark } from './lexicon-talk.js';
 
 const previewSize = 5;
@@ -21,14 +21,17 @@ export function commentedArticles(pages, times) {
 
 async function readCommentTimes(server) {
   const options = {signal: AbortSignal.timeout(12000), credentials: 'omit', redirect: 'error'};
-  const response = await fetch('/api/article-activity', options);
-  if (response.ok) {
+  try {
+    if (window.readLibraryActivity) return await window.readLibraryActivity();
+    const response = await fetch('/api/article-activity', options);
+    if (!response.ok) throw Object.assign(new Error('Activity unavailable'), {status: response.status});
     const times = await response.json();
     if (!times || typeof times !== 'object' || Array.isArray(times)) throw new Error('Invalid activity');
     return times;
+  } catch (error) {
+    // A plain Hugo preview has no serverless route.
+    if (error.status !== 404) throw error;
   }
-  // Hugo's static preview has no serverless routes. Use the same timestamp filter locally.
-  if (response.status !== 404) throw new Error('Activity unavailable');
   const feed = await fetch(server.replace(/\/+$/, '') + '/api/comment?type=recent&count=0', options);
   if (!feed.ok) throw new Error('Comments unavailable');
   const {errno, data} = await feed.json();
@@ -120,10 +123,7 @@ function setupPanel(tab) {
       const server = document.body.dataset.walineServerUrl;
       if (!server) throw new Error('Comments disabled');
       const times = await readCommentTimes(server);
-      const pages = Array.from(document.querySelectorAll('#publication-latest-list [data-thread]'), row => {
-        const link = row.querySelector('a');
-        return {url: link.getAttribute('href'), title: link.textContent, thread: row.dataset.thread};
-      });
+      const pages = JSON.parse(document.querySelector('[data-home-threads]').textContent);
       const rows = commentedArticles(pages, times);
       list.replaceChildren(...rows.map(commentRow));
       status.hidden = rows.length > 0;

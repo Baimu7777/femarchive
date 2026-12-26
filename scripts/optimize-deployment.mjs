@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, mkdirSync, writeFileSync } from 'node:fs';
+import { digest } from './lib/build-cache.mjs';
+import { deferArchiveImages, optimizeArticleImages } from './lib/responsive-images.mjs';
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync, unlinkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const fontHash = '39ad71264b588165b469e35e6afb162a378dacd1f95348160240ba9038ac3009';
-const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Standalone snapshots have their own <head>. Style only the generated copy.
 const topicStyle = readFileSync(new URL('../assets/css/allsis-topic.css', import.meta.url), 'utf8');
@@ -39,23 +39,25 @@ function files(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name);
+    if (!entry.isDirectory() && !entry.isFile()) throw new Error('Expected regular deployment files');
     return entry.isDirectory() ? files(path) : [path];
   });
 }
 
-export function optimizeDeployment(output) {
+export async function optimizeDeployment(output) {
   output = resolve(output);
-  if (!existsSync(join(output, 'index.html'))) throw new Error('Expected a built Hugo output directory');
+  if (!lstatSync(output).isDirectory() || !existsSync(join(output, 'index.html'))) throw new Error('Expected a built Hugo output directory');
+  const inventory = files(output);
   const font = readFileSync(join(output, 'fonts', 'lxgw-wenkai.woff2'));
   if (font.toString('ascii', 0, 4) !== 'wOF2' || font.length < 48 || font.readUInt32BE(8) !== font.length) {
     throw new Error('Missing or incomplete compressed font');
   }
-  const size = () => files(output).reduce((sum, path) => sum + statSync(path).size, 0);
-  const before = size();
+  const size = paths => paths.reduce((sum, path) => sum + statSync(path).size, 0);
+  const before = size(inventory);
   const media = join(output, 'allsis', 'media');
   const written = new Set();
   let pages = 0;
-  for (const path of files(join(output, 'allsis', 'topics')).filter(path => path.endsWith('.html'))) {
+  for (const path of inventory.filter(path => path.startsWith(join(output, 'allsis', 'topics') + '/') && path.endsWith('.html'))) {
     const original = readFileSync(path, 'utf8');
     const optimized = externalizeImages(original, (name, bytes) => {
       if (written.has(name)) return;
@@ -63,7 +65,7 @@ export function optimizeDeployment(output) {
       writeFileSync(join(media, name), bytes);
       written.add(name);
     });
-    const updated = styleArchiveTopic(optimized);
+    const updated = styleArchiveTopic(deferArchiveImages(optimized));
     if (updated !== original) {
       writeFileSync(path, updated);
       pages++;
@@ -75,10 +77,11 @@ export function optimizeDeployment(output) {
       if (existsSync(path) && digest(readFileSync(path)) === fontHash) unlinkSync(path);
     }
   }
-  const after = size();
-  console.log(JSON.stringify({ beforeBytes: before, afterBytes: after, savedBytes: before - after, pages, sharedImages: written.size }));
+  const responsive = await optimizeArticleImages(output, inventory);
+  const after = size(files(output));
+  console.log(JSON.stringify({ beforeBytes: before, afterBytes: after, savedBytes: before - after, pages, sharedImages: written.size, ...responsive }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  optimizeDeployment(process.argv[2] || 'public');
+  await optimizeDeployment(process.argv[2] || 'public');
 }

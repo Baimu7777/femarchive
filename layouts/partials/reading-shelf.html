@@ -1,4 +1,4 @@
-<dialog id="reading-shelf" class="reading-shelf" data-reading-shelf data-index-url="{{ "index.json" | relLangURL }}" aria-labelledby="reading-shelf-label">
+<dialog id="reading-shelf" class="reading-shelf" data-reading-shelf data-index-url="{{ "reading.json" | relLangURL }}" aria-labelledby="reading-shelf-label">
   <header>
     <h2 id="reading-shelf-label">书签与进度</h2>
     <form method="dialog"><button type="submit" aria-label="关闭书签">×</button></form>
@@ -8,6 +8,7 @@
     <button type="button" data-reading-view="progress" aria-pressed="false">阅读进度</button>
   </div>
   <p class="reading-shelf-help">只保存在当前浏览器，清除本站数据后会丢失。</p>
+  <a class="reading-continue" data-reading-continue hidden></a>
   <p role="status" data-reading-status></p>
   <ul data-reading-items></ul>
 </dialog>

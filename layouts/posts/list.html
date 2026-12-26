@@ -2,7 +2,7 @@
   {{ $pages := partial "sorted-articles.html" .RegularPages }}
   {{ $articleLimit := 12 }}
   {{ $paginator := .Paginate $pages $articleLimit }}
-  <main class="archive-page archive-page--posts">
+  <div class="archive-page archive-page--posts">
     <div class="shell archive-shell posts-layout">
       <section class="archive-panel publication-directory posts-main">
         <div class="reading-directory-heading">
@@ -19,6 +19,7 @@
             data-empty="#postsEmpty"
             data-pagination="#postsPagination"
             data-index-url="{{ "/index.json" | relLangURL }}"
+            data-search-index="{{ "/search/posts.json" | relLangURL }}"
             data-filter-section="posts"
             data-search-limit="{{ $articleLimit }}"
             data-search-step="{{ $articleLimit }}"
@@ -43,7 +44,7 @@
 
         <div class="archive-grid" id="postsGrid">
           {{ range $paginator.Pages }}
-            {{ partial "card.html" (dict "page" .) }}
+            {{ partial "card.html" (dict "page" . "compact" true) }}
           {{ end }}
         </div>
 
@@ -52,5 +53,5 @@
       </section>
 
     </div>
-  </main>
+  </div>
 {{ end }}

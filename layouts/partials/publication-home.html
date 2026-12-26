@@ -44,6 +44,11 @@
           aria-controls="publication-{{ .key }}-panel" aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}"{{ if $i }} tabindex="-1"{{ end }}>{{ .title }}</button>
       {{ end }}
     </div>
+    {{- $threads := slice -}}
+    {{- range $all -}}
+      {{- $threads = $threads | append (dict "title" .Title "url" .RelPermalink "thread" (.Params.comment_path | default .RelPermalink)) -}}
+    {{- end -}}
+    <script type="application/json" data-home-threads>{{ $threads | jsonify | safeJS }}</script>
     {{ range $index, $feed := $feeds }}
       <div role="tabpanel" id="publication-{{ .key }}-panel" aria-labelledby="publication-{{ .key }}-title"{{ if $index }} hidden{{ end }}>
         {{ if eq .key "editors" }}
@@ -77,9 +82,8 @@
             <p class="publication-meta" role="status">正在读取评论…</p>
           {{ end }}
           <ul id="publication-{{ .key }}-list">
-            {{/* 最新更新保留完整的文章路径和标题，供最新评论匹配，列表只显示前五条。 */}}
-            {{ range $i, $page := .items }}
-              <li{{ if ge $i 5 }} hidden{{ end }}{{ if eq $feed.key "latest" }} data-thread="{{ .Params.comment_path | default .RelPermalink }}"{{ end }}>
+            {{ range first 5 .items }}
+              <li>
                 <a href="{{ .RelPermalink }}">{{ .Title }}</a>
               </li>
             {{ end }}

@@ -106,7 +106,7 @@
               ${buildTagRow(item)}
             </div>
             <div class="archive-card__foot-right">
-              ${discussed ? renderCommentCount(threadPath) + renderPageviewCount(threadPath) : ''}
+              ${discussed ? renderCommentCount(threadPath) + (page.dataset.pageviews === 'true' ? renderPageviewCount(threadPath) : '') : ''}
               <span class="archive-card__more">阅读全文 →</span>
             </div>
           </div>
@@ -129,7 +129,7 @@
     shown += next.length;
     more.hidden = shown >= found.length;
     window.refreshWalineCommentCounts?.(results);
-    window.refreshWalinePageviewCounts?.(results);
+    if (page.dataset.pageviews === 'true') window.refreshWalinePageviewCounts?.(results);
   };
   let search;
 
@@ -155,7 +155,12 @@
     meta.textContent = '正在搜索…';
     let data, tools;
     try {
-      [data, tools] = await Promise.all([loadIndex(), window.loadLibrarySearch()]);
+      [data, tools] = await Promise.all([
+        window.loadSectionIndex
+          ? window.loadSectionIndex(scopeSections.has(scope) ? '/search/' + scope + '.json' : '', indexUrl)
+          : loadIndex(),
+        window.loadLibrarySearch(),
+      ]);
     } catch (error) {
       if (version !== searchVersion) return;
       meta.textContent = error.name === 'SearchToolsError'

@@ -29,3 +29,7 @@ export function rankArticleCards(cards, commentTimes) {
     Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || activity(b) - activity(a),
   );
 }
+
+export function visibleCards(ordered, category, limit) {
+  return (category ? ordered.filter(row => row.categories.includes(category)) : ordered).slice(0, limit);
+}

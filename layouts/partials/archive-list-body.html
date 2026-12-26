@@ -5,6 +5,7 @@
   <form class="local-filter search-box" role="search" data-local-filter data-target="#archiveGrid" data-empty="#archiveEmpty"
     {{ if or $isFigures $isNews $isGroupAffairs }}
       data-index-url="{{ "/index.json" | relLangURL }}"
+      data-search-index="{{ printf "/search/%s.json" .page.Section | relLangURL }}"
       data-filter-section="{{ .page.Section }}"
       data-pagination="#archivePagination"
       {{ if $isGroupAffairs }}data-search-limit="{{ .paginator.PagerSize }}" data-search-mode="paginate"{{ end }}
@@ -16,7 +17,7 @@
 
 <div class="archive-grid{{ if $isFigures }} archive-grid--figures{{ else if $isNews }} archive-grid--news{{ end }}" id="archiveGrid">
   {{ range .paginator.Pages }}
-    {{ partial "card.html" (dict "page" . "news" $isNews) }}
+    {{ partial "card.html" (dict "page" . "news" $isNews "compact" (or $isNews $isFigures $isGroupAffairs)) }}
   {{ else }}
     <article class="archive-card">
       <h2 class="archive-card__title">{{ if $isNews }}这里暂时还没有新闻{{ else }}这里暂时还没有内容{{ end }}</h2>

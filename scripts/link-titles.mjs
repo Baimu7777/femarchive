@@ -6,6 +6,7 @@ import { marked } from 'marked';
 import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { buildCache } from './lib/build-cache.mjs';
 
 export function publicAddress(address) {
   if (isIP(address) !== 4) return false;
@@ -29,7 +30,11 @@ export function pageTitle(html) {
     if (node.children) visit(node.children);
   }};
   visit(parseDocument(html).children);
-  const result = (og || title).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
+  return cleanTitle(og || title);
+}
+function cleanTitle(value) {
+  if (typeof value !== 'string') return null;
+  const result = value.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim();
   if (!result || result.length > 300 || /^(just a moment|access denied|attention required|security check|verify you are human|robot check)/i.test(result)) return null;
   return result;
 }
@@ -74,6 +79,7 @@ async function readHtml(value, signal, redirects = 0) {
 }
 export async function fetchTitle(url, parentSignal = AbortSignal.timeout(25000)) {
   const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(6000)]);
+  if (signal.aborted) return null;
   let abort;
   const deadline = new Promise((_, reject) => {
     abort = () => reject(new Error('Title deadline'));
@@ -84,7 +90,9 @@ export async function fetchTitle(url, parentSignal = AbortSignal.timeout(25000))
   catch { return null; }
   finally { signal.removeEventListener('abort', abort); }
 }
-export async function buildTitles(root) {
+// Checked-in labels are editorial inputs. --refresh deliberately checks them
+// again. The short-lived build cache covers new and unavailable URLs only.
+export async function buildTitles(root, {refresh=false, resolveTitle=fetchTitle} = {}) {
   const target = path.join(root,'data','link_titles.json');
   let previous = {};
   try { previous = JSON.parse(await readFile(target,'utf8')); } catch { /* first build */ }
@@ -94,14 +102,27 @@ export async function buildTitles(root) {
     for (const url of bareLinks(await readFile(path.join(root,'content','lexicon',file),'utf8'))) urls.add(url);
   }
   const titles = Object.create(null), pending = [...urls].slice(0,200);
+  const cache = buildCache(root,'link-titles','v1');
   const signal = AbortSignal.timeout(25000);
   await Promise.all(Array.from({length:4}, async () => {
     while (pending.length) {
       const url = pending.shift();
-      const title = signal.aborted ? null : await fetchTitle(url,signal);
-      const fallback = previous[url];
-      if (title) titles[url] = title;
-      else if (typeof fallback === 'string' && fallback.length <= 300) titles[url] = fallback;
+      const fallback = cleanTitle(previous?.[url]);
+      if (fallback && !refresh) { titles[url] = fallback; continue; }
+      const hit = !refresh && cache?.read(url,2048);
+      if (hit) {
+        const {expires, title} = JSON.parse(hit);
+        if (Date.now() < expires) {
+          if (cleanTitle(title)) titles[url] = title;
+          continue;
+        }
+      }
+      const title = signal.aborted ? null : cleanTitle(await resolveTitle(url,signal));
+      if (title || fallback) titles[url] = title || fallback;
+      if (!signal.aborted) {
+        const expires = Date.now() + (title ? 7 * 24 : 6) * 3600000;
+        cache?.write(url,Buffer.from(JSON.stringify({expires,title})));
+      }
     }
   }));
   await mkdir(path.dirname(target),{recursive:true});
@@ -109,5 +130,5 @@ export async function buildTitles(root) {
   console.log(`Link titles: ${Object.keys(titles).length}/${urls.size}; unavailable links keep their URL.`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await buildTitles(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'));
+  await buildTitles(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),{refresh:process.argv.includes('--refresh')});
 }

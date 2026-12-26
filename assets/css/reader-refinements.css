@@ -1,0 +1,117 @@
+/* Directory labels and dates should not require a second set of body fonts. */
+.reading-interior :is(.archive-card__meta, .archive-card__meta *, .archive-card__foot *,
+  .sidebar-meta__note, .sidebar-meta__note *, .news-row__date, .news-row__date *,
+  .archive-card__title .life-years) { font-family: var(--site-sans); }
+.reading-interior .archive-card__title .life-years {
+  display: inline-block;
+  color: var(--gazette-muted);
+  font-size: .84rem;
+  font-weight: 450;
+  white-space: nowrap;
+  margin-inline-start: .25em;
+}
+.reading-interior .reading-directory-heading { flex-wrap: wrap; gap: 0 10px; margin: 10px 0 12px; }
+.reading-interior .reading-directory-heading .interior-page-title { margin: 0; }
+.reading-directory-heading small {
+  font: 400 .88rem/1.4 var(--site-sans);
+  color: var(--gazette-muted);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.reading-shelf .reading-continue:not([hidden]) {
+  display: block;
+  color: var(--gazette-action);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  border-block: 1px solid var(--gazette-rule);
+}
+.reading-interior .publication-directory .lexicon-search { margin: 0 0 12px; padding: 0; }
+.reading-interior .lexicon-directory .lexicon-toolbar { margin: 0; padding: 0 0 10px; }
+.reading-interior .lexicon-directory .lexicon-polarity button { min-height: 40px; }
+.reading-interior .lexicon-directory .lexicon-summary { padding: 0 0 10px; margin: 0; align-items: center; font-size: .82rem; }
+.lexicon-event-key { display: inline-flex; gap: 5px; align-items: center; }
+.reading-interior .lexicon-directory .lexicon-index[hidden],
+.reading-interior .lexicon-directory .lexicon-results[hidden] { display: none; }
+.reading-interior .lexicon-directory .lexicon-results:not([hidden]) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--gazette-rule);
+}
+.reading-interior .lexicon-results li {
+  display: block;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gazette-rule);
+}
+.reading-interior .lexicon-results li > a { font-size: 1.1rem; font-weight: 650; }
+.reading-interior .lexicon-results li .archive-card__summary {
+  display: block;
+  margin: .35rem 0 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  font-size: .96rem;
+  max-height: none;
+}
+.reading-interior .lexicon-results .archive-card__summary a { display: inline; }
+.reading-interior .lexicon-crumb a, .reading-interior [data-lexicon-error] button {
+  background: none;
+  color: var(--gazette-action);
+  border: 0;
+  padding-block: 8px;
+  font: 550 .92rem/1.4 var(--site-sans);
+  cursor: pointer;
+}
+.reading-interior .lexicon-crumb { flex-wrap: wrap; gap: 4px 12px; }
+@media (width < 681px) {
+  .reading-interior .archive-grid--news:not(.is-search-results) .archive-card__summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .reading-interior .lexicon-directory .lexicon-polarity {
+    display: grid;
+    grid-template-columns: .96fr 1.1fr 1.25fr;
+    width: 100%;
+    gap: 6px;
+  }
+  .reading-interior .lexicon-directory .lexicon-polarity button {
+    justify-content: center; padding: 5px 0; min-width: 0; font-size: .875rem; gap: 2px;
+  }
+  .reading-interior .lexicon-directory .lexicon-index-toggle {
+    margin: 0 0 5px;
+    padding: 0;
+    min-height: 40px;
+    background: transparent;
+    border: 0;
+    font-size: .9rem;
+    color: var(--gazette-action);
+  }
+  .reading-interior .lexicon-directory .lexicon-index { padding: 0; margin: 0; }
+  .reading-interior .lexicon-directory .search-box__field { min-height: 46px; }
+}
+
+.reading-interior .interior-toc__panel [aria-current="location"] {
+  font-weight: 700;
+  color: var(--gazette-action);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.reading-interior [data-paragraph-menu][hidden] { display: none; }
+.reading-stop, .contact-target { scroll-margin-top: 7rem; }
+.reading-interior .article-content .contact-actions {
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 1.5rem;
+  margin: .4rem 0 1rem;
+  text-indent: 0;
+}
+.reading-interior .article-content .contact-actions a { display: inline-block; padding: .3em 0; font-weight: 650; }
+.reading-interior .article-content p:has(> .contact-target:target) {
+  border-inline-start: 3px solid var(--gazette-action);
+  padding-inline-start: .8rem;
+  text-indent: 0;
+}

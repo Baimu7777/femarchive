@@ -6,7 +6,7 @@
   <channel>
     <title>{{ .Title }}</title>
     <link>{{ .Permalink }}</link>
-    <description>{{ .Description | default site.Params.description }}</description>
+    <description>{{ .Description | default site.Params.description }}{{ if .IsHome }}（按日期收录最近 50 项，不含词条。）{{ end }}</description>
     <language>{{ site.Language.LanguageCode }}</language>
     {{ with .OutputFormats.Get "RSS" }}<atom:link href="{{ .Permalink }}" rel="self" type="application/rss+xml" />{{ end }}
     {{ range first 50 $pages.ByDate.Reverse }}

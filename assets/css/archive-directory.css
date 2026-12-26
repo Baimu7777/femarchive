@@ -1,0 +1,141 @@
+/* 旧组目录沿用文库的纸色与分隔线，独立快照由 allsis-topic.css 处理。 */
+.allsis-page [hidden] { display: none; }
+
+.reading-interior .allsis-page .allsis-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 10px 0 4px;
+  font-size: clamp(1.4375rem, 3vw, 2rem);
+  line-height: 1.35;
+}
+
+.allsis-heading small,
+.allsis-about summary {
+  color: var(--gazette-muted);
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+.allsis-about summary {
+  line-height: 2;
+  cursor: pointer;
+}
+
+.allsis-about summary span {
+  float: right;
+  font-size: .8125rem;
+}
+
+.allsis-about p { margin: 8px 0; }
+@container allsis (max-width: 16rem) {
+  .allsis-about summary span { display: block; float: none; }
+}
+
+.allsis-page .allsis-toolbar {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 14px 0;
+}
+
+/* 按文字长度分配宽度。放大字号时，整枚按钮换到下一行。 */
+.allsis-page .allsis-series-tabs { gap: 5px; }
+.allsis-page .allsis-series-tabs .scope-pill {
+  flex: 1 0 auto;
+  padding: 2px .5rem;
+  font-size: .875rem;
+  font-weight: 500;
+}
+
+.allsis-page .allsis-series-tabs .scope-pill[aria-pressed="true"] {
+  border-color: var(--gazette-action);
+  background: var(--gazette-tint);
+  color: var(--gazette-action);
+  font-weight: 650;
+}
+
+.allsis-page .allsis-search {
+  display: block;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.allsis-search input {
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--gazette-rule);
+  border-radius: 18px;
+  background: #fff;
+  font-size: 1rem;
+}
+
+.allsis-search input::placeholder { color: var(--gazette-muted); }
+.allsis-page .empty-state button:not([hidden]) {
+  display: block;
+  margin-top: .75rem;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.allsis-page .allsis-list .allsis-row {
+  padding: 14px 0;
+  row-gap: 8px;
+  border-top: 1px solid var(--gazette-rule);
+}
+
+.allsis-page .allsis-row__update,
+.allsis-page .allsis-row__meta-line {
+  gap: 0 8px;
+  color: var(--gazette-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.allsis-page .allsis-row__title {
+  font-size: 1.125rem;
+  color: var(--gazette-action);
+}
+
+.allsis-page .allsis-row__actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font: 600 .875rem/1.4 var(--site-sans);
+  color: var(--gazette-action);
+  text-decoration: none;
+}
+
+.allsis-page .allsis-row a:hover {
+  color: var(--gazette-action);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+@container allsis (max-width: 47.99rem) {
+  .allsis-row__actions .allsis-row__link { margin-inline-end: auto; }
+}
+
+@container allsis (min-width: 34rem) {
+  .allsis-page .allsis-row__update { font-size: .875rem; }
+}
+
+.allsis-page .allsis-pagination { flex-wrap: wrap; }
+.allsis-page .search-page-btn {
+  min-height: 42px;
+  border-radius: 0;
+  background: transparent;
+  font-size: .9375rem;
+}
+.allsis-page .search-page-btn:hover:not(:disabled) {
+  transform: none;
+  border-color: var(--gazette-action);
+  background: var(--gazette-tint);
+}

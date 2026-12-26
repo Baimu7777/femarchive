@@ -1,48 +1,67 @@
 {{ define "main" }}
 {{ $items := partial "download-catalog.html" . }}
+<link rel="stylesheet" href="{{ "css/download-improvements.css" | relURL }}?v={{ readFile "static/css/download-improvements.css" | md5 }}">
 <section class="shell library-downloads" data-downloads aria-labelledby="download-title">
-  <h1 id="download-title">文库下载</h1>
-  <p class="download-lead">可跨栏目勾选，解压后打开「目录.html」。</p>
+  <h1 id="download-title" data-title>文库下载</h1>
+  <p class="download-lead" data-lead>可跨栏目勾选，解压后打开「目录.html」。</p>
+  <div class="download-single" data-single hidden>
+    <h2 data-single-title></h2>
+    <p data-single-meta></p>
+  </div>
   <noscript>请开启 JavaScript 后选择并下载文库内容。</noscript>
   <form data-download-form hidden>
     <fieldset>
       <legend class="sr-only">选择下载范围</legend>
-      <div class="download-filters">
-        <label>栏目<select name="kind"></select></label>
-        <label>分区<select name="group"></select></label>
-        <label class="download-query"><span class="sr-only">搜索当前分区</span>
-          <input type="search" name="query" placeholder="搜索标题、别名或分区" autocomplete="off">
-        </label>
-      </div>
-      <div class="download-select">
-        <label><input type="checkbox" name="visible">全选当前结果 <span data-count></span></label>
-        <button type="button" data-clear>清空选择</button>
-      </div>
-      <ul data-choices aria-label="可下载的内容"></ul>
-      <div class="download-pager" data-pager>
-        <button type="button" data-prev>上一页</button>
-        <span data-position aria-live="polite"></span>
-        <button type="button" data-next>下一页</button>
+      <div data-chooser>
+        <div class="download-filters">
+          <label>栏目<select name="kind"></select></label>
+          <label>分区<select name="group"></select></label>
+          <label class="download-query"><span class="sr-only">搜索当前分区</span>
+            <input type="search" name="query" placeholder="搜索标题、别名或分区" autocomplete="off">
+          </label>
+        </div>
+        <div class="download-select">
+          <label><input type="checkbox" name="visible">全选当前结果 <span data-count></span></label>
+          <button type="button" data-clear>清空选择</button>
+        </div>
+        <ul data-choices aria-label="可下载的内容"></ul>
+        <div class="download-pager" data-pager>
+          <button type="button" data-prev>上一页</button>
+          <span data-position aria-live="polite"></span>
+          <button type="button" data-next>下一页</button>
+        </div>
+        <details class="download-review" data-review hidden>
+          <summary data-review-label></summary>
+          <ul data-review-list aria-label="已选内容"></ul>
+        </details>
       </div>
       <div class="download-options">
-        <label><input type="checkbox" name="comments">包含公开评论及回复</label>
+        <label><input type="checkbox" name="comments" autocomplete="off">包含公开评论及回复</label>
+        <span data-estimate-note hidden>预估大小不含评论及回复。</span>
       </div>
       <div class="download-buttons">
-        <button type="submit" data-selected class="library-action" disabled>下载所选（0）</button>
-        <button type="button" data-all>下载全部（{{ len $items }}）</button>
+        <button type="submit" data-selected class="library-action" disabled>
+          <span data-selected-label>下载所选（0）</span><small data-selected-size></small>
+        </button>
+        <button type="button" data-all>
+          <span>下载全部（{{ len $items }}）</span><small data-all-size></small>
+        </button>
       </div>
+      <button type="button" class="download-expand" data-expand hidden>选择多篇或下载全部 <span aria-hidden="true">→</span></button>
     </fieldset>
     <div class="download-result">
       <p role="status" data-status></p>
       <button type="button" data-cancel hidden>取消打包</button>
       <a data-save hidden>重新保存 ZIP</a>
+      <button type="button" data-retry hidden></button>
     </div>
+    <p class="download-unzip" data-unzip hidden>解压后打开「目录.html」即可阅读。</p>
   </form>
   <details class="download-help">
     <summary>下载说明</summary>
     <p>ZIP 内按栏目保存正文、配图和目录。「下载全部」包含文章、词条、新闻、人物、组内讨论存档和作品存档，不受当前筛选影响。作品存档图片较多，建议使用无线网络。</p>
     <p>默认仅下载正文和图片。勾选「包含公开评论及回复」后，还会收录公开评论的文字、图片、时间和回复关系，不附带读者账号、昵称或头像。</p>
-    <p>下载由当前浏览器完成。打包时请保持页面打开，缺失的内容会在结果中标明。</p>
+    <p>大小按正文和配图估算，评论及回复另计。打包时请保持页面打开。若有缺失，可单独下载未完整条目的补充包，原压缩包请保留。</p>
   </details>
   <script type="application/json" data-download-catalog>{{ $items | jsonify | safeJS }}</script>
 </section>

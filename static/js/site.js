@@ -20,14 +20,12 @@
     more.setAttribute('aria-label', '查看更多' + category + '文章');
 
     for (const button of buttons) {
-      const active = button === selected;
-      button.setAttribute('aria-pressed', String(active));
-      document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      button.setAttribute('aria-pressed', String(button === selected));
     }
+    document.defaultView?.showHomeCategory?.(category);
   };
   const previous = Array.from(buttons).find(button => button.value === browse?.saved.homeCategory);
   if (previous) select(previous);
-  filters.hidden = false;
   filters.addEventListener('click', event => {
     const selected = event.target.closest('button');
     if (selected) select(selected);
@@ -52,7 +50,34 @@
     }
     return searchTools;
   };
-  if (document.defaultView) document.defaultView.loadLibrarySearch = loadLibrarySearch;
+  const indexes = new Map();
+  const getIndex = (url, timeout = 15000) => {
+    if (!indexes.has(url)) {
+      const request = fetch(url, { signal: AbortSignal.timeout(timeout) }).then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Archive index request failed: ${response.status}`);
+        }
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error('Invalid archive index');
+        return data;
+      }).catch(error => {
+        indexes.delete(url);
+        throw error;
+      });
+      indexes.set(url, request);
+    }
+    return indexes.get(url);
+  };
+
+  // Use the global data if already fetched, or if a split file is missing.
+  const loadSectionIndex = (sectionURL, fallback = '/index.json') => {
+    if (!sectionURL || indexes.has(fallback)) return getIndex(fallback);
+    return getIndex(sectionURL).catch(() => getIndex(fallback));
+  };
+  if (document.defaultView) {
+    document.defaultView.loadLibrarySearch = loadLibrarySearch;
+    document.defaultView.loadSectionIndex = loadSectionIndex;
+  }
 
   const isHomePage =
     document.documentElement.classList.contains('body-home') ||
@@ -78,8 +103,6 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const walineServerURL = document.body?.dataset.walineServerUrl || '';
-    let walineCommentAbort = null;
-    let walinePageviewAbort = null;
 
     const loadedCommentCounts = new WeakMap();
     const replyBadgeTargets = new WeakMap();
@@ -178,7 +201,7 @@
 
       activityRequest = fetch('/api/article-activity', { signal: AbortSignal.timeout(10000) })
         .then(response => {
-          if (!response.ok) throw new Error('Article activity unavailable');
+          if (!response.ok) throw Object.assign(new Error('Article activity unavailable'), {status: response.status});
           return response.json();
         })
         .then(times => {
@@ -191,29 +214,58 @@
         .finally(() => { activityRequest = null; });
       return activityRequest;
     };
+    window.readLibraryActivity = getCommentActivity;
     const refreshCommentActivity = () => { getCommentActivity().catch(() => {}); };
     if (document.documentElement.classList.contains('reading-edition')) {
-      const lists = document.querySelectorAll('[data-publication-activity]');
-      if (lists.length) {
-        Promise.all([getCommentActivity(), import('/js/article-activity.js')])
-          .then(([times, { rankArticleCards }]) => {
-            for (const list of lists) {
-              const limit = Number(list.dataset.publicationActivity);
-              const cards = Array.from(list.children, element => ({
-                element,
-                updatedAt: Number(element.dataset.updatedAt),
-                commentPath: element.dataset.commentPath,
-              }));
-              rankArticleCards(cards, times).forEach(({ element }, index) => {
-                element.hidden = limit > 0 && index >= limit;
-                list.append(element);
-              });
+      const pools = Array.from(document.querySelectorAll('[data-publication-activity]'), list => {
+        const deferred = list.querySelector('template[data-more-articles]');
+        deferred?.remove();
+        const cards = [...list.children, ...(deferred?.content.children || [])].map(element => ({
+          element, updatedAt: Number(element.dataset.updatedAt), commentPath: element.dataset.commentPath,
+          categories: JSON.parse(element.dataset.groups || '[]'),
+        }));
+        return {list, cards, ordered: cards, limit: Number(list.dataset.publicationActivity)};
+      });
+      if (pools.length) {
+        const activity = getCommentActivity().catch(() => null);
+        import('/js/article-activity.js?v=2').then(({visibleCards, rankArticleCards}) => {
+          const posts = pools.find(p => p.list.hasAttribute('data-post-pool'));
+          const filters = document.querySelector('.publication-post-filters');
+          let category = filters?.querySelector('[aria-pressed="true"]')?.value || '';
+          function mount(pool) {
+            const {list, ordered, limit} = pool;
+            const shown = visibleCards(ordered, pool === posts ? category : '', limit);
+            if (pool === posts) list.parentElement.querySelector('[data-no-posts]').hidden = shown.length > 0;
+            if (shown.length === list.children.length && shown.every((c,i) => c.element === list.children[i])) return;
+            // Reuse the live elements, including the native term badges and their observers.
+            const nodes = shown.map(({element}) => { element.hidden = false; return element; });
+            list.replaceChildren(...nodes);
+          }
+          if (filters && posts) {
+            window.showHomeCategory = value => {
+              category = value;
+              mount(posts);
+              refreshWalineCommentCounts(posts.list);
+            };
+            filters.hidden = false;
+          }
+          pools.forEach(mount);
+          refreshWalineCommentCounts();
+          browse?.restore();
+          activity.then(times => {
+            if (!times) return;
+            for (const pool of pools) {
+              pool.ordered = rankArticleCards(pool.cards, times);
+              // Do not move a link under the reader's finger or keyboard focus.
+              if (!pool.list.contains(document.activeElement) && !pool.list.matches(':active')) mount(pool);
             }
+            refreshWalineCommentCounts();
             browse?.restore();
-          }).catch(() => {});
+          });
+          window.matchMedia('(min-width: 681px)').addEventListener('change', () => refreshWalineCommentCounts());
+        }).catch(() => { /* The pre-rendered first page remains available. */ });
       }
     }
-
 
     const watchCommentCount = (target) => {
       if (loadedCommentCounts.has(target)) return;
@@ -320,7 +372,8 @@
       if (!walineServerURL) return;
 
       const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
-      const targets = Array.from(scope.querySelectorAll('.waline-comment-count')).filter((item) => item.dataset.path);
+      const targets = Array.from(scope.querySelectorAll('.waline-comment-count')).filter(item =>
+        item.dataset.path && (!isHomePage || item.closest('[data-comment-path]')?.getClientRects().length));
       if (!targets.length) return;
       targets.forEach(watchCommentCount);
       if (targets.some(target => target.closest('.card-comment-count') && hasCommentActivity(target))) {
@@ -339,16 +392,9 @@
       const selector = '.waline-comment-count';
 
       try {
-        const { commentCount } = await import('/js/waline-counts.js');
+        const { commentCount } = await import('/js/waline-counts.js?v=2');
 
-        if (typeof walineCommentAbort === 'function') {
-          walineCommentAbort('refresh');
-        }
-
-        walineCommentAbort = commentCount({
-          serverURL: walineServerURL,
-          selector,
-        });
+        await commentCount({serverURL: walineServerURL, selector});
       } catch (error) {
         console.error('Waline comment count failed to initialize:', error);
       }
@@ -363,16 +409,9 @@
       if (!targets.length) return;
 
       try {
-        const { pageviewCount } = await import('/js/waline-counts.js');
+        const { pageviewCount } = await import('/js/waline-counts.js?v=2');
 
-        if (typeof walinePageviewAbort === 'function') {
-          walinePageviewAbort('refresh');
-        }
-
-        walinePageviewAbort = pageviewCount({
-          serverURL: walineServerURL,
-          selector,
-        });
+        await pageviewCount({serverURL: walineServerURL, selector});
       } catch (error) {
         console.error('Waline pageview count failed to initialize:', error);
       }
@@ -518,14 +557,7 @@
         .map(tag => `<span class="chip chip--tag">#${escapeHtml(tag)}</span>`).join('');
 
       return `
-        <article class="archive-card" data-filter-item data-filter-text="${escapeHtml([
-          item.title,
-          item.description,
-          item.summary,
-          item.content,
-          ...categoriesFor(item),
-          ...(item.tags || []),
-        ].join(' '))}">
+        <article class="archive-card" data-filter-item>
           <div class="archive-card__inner">
             <div class="archive-card__head">
               ${!directory && categories ? `<div class="archive-chip-row">${categories}</div>` : ''}
@@ -640,7 +672,6 @@
       let activityMarkup = null;
       const items = Array.from(target.querySelectorAll('[data-filter-item]'));
       let browseLinks = items.map(item => item.querySelector('.archive-card__inner')?.getAttribute('href'));
-      const indexes = new Map();
       let latestRequest = 0;
 
       const refreshDynamicCounts = () => {
@@ -689,24 +720,6 @@
         refreshDynamicCounts();
       };
 
-      const getIndex = (url, timeout = 15000) => {
-        if (!indexes.has(url)) {
-          const request = fetch(url, { signal: AbortSignal.timeout(timeout) }).then(async (response) => {
-            if (!response.ok) {
-              throw new Error(`Archive index request failed: ${response.status}`);
-            }
-            const data = await response.json();
-            if (!Array.isArray(data)) throw new Error('Invalid archive index');
-            return data;
-          }).catch(error => {
-            indexes.delete(url);
-            throw error;
-          });
-          indexes.set(url, request);
-        }
-        return indexes.get(url);
-      };
-
       const manifestURL = form.dataset.articleCardsUrl;
       const getArticleCards = () => getIndex(manifestURL, 12000);
 
@@ -717,7 +730,7 @@
 
         try {
           const [{ rankArticleCards }, cards, times] = await Promise.all([
-            import('/js/article-activity.js'),
+            import('/js/article-activity.js?v=2'),
             getArticleCards(),
             getCommentActivity(),
           ]);
@@ -891,7 +904,7 @@
           }
 
           const [data, tools] = await Promise.all([
-            getIndex(indexUrl),
+            loadSectionIndex(form.dataset.searchIndex, indexUrl),
             keyword ? loadLibrarySearch() : null,
           ]);
           if (requestId !== latestRequest) return;
@@ -1036,6 +1049,24 @@
 
     const interiorToc = document.querySelector('.reading-interior [data-interior-toc]');
     if (interiorToc) {
+      // Measure once on open, including the final dimensions of loaded media.
+      interiorToc.addEventListener('toggle', () => {
+        if (!interiorToc.open) return;
+        const bottom = interiorToc.closest('nav')?.getBoundingClientRect().bottom || 0;
+        let current;
+        for (const link of interiorToc.querySelectorAll('a[href^="#"]')) {
+          link.removeAttribute('aria-current');
+          let target;
+          try { target = document.getElementById(decodeURIComponent(link.hash.slice(1))); } catch { continue; }
+          if (!target?.getClientRects().length) continue;
+          if (target.getBoundingClientRect().top <= bottom + 40) current = link;
+        }
+        if (current) {
+          current.setAttribute('aria-current', 'location');
+          const panel = interiorToc.querySelector('.interior-toc__panel');
+          panel.scrollTop += current.getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientHeight / 3;
+        }
+      });
       interiorToc.addEventListener('click', (event) => {
         if (event.target.closest('a')) interiorToc.open = false;
       });

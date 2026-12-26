@@ -14,6 +14,43 @@ export function filterItems(items, kind, group, query) {
 export function changeSelection(selected,items,add) {
   for (const item of items) add ? selected.add(item.url) : selected.delete(item.url);
 }
+export function singlePreview(items,path) {
+  const item=items.find(row=>row.url===path);
+  if(!item)return null;
+  const label=Array.from(item.title).length<=12?`下载《${item.title}》`:'下载本页';
+  const images=item.images?`${item.images} 张配图`:'仅正文';
+  const meta=[item.groups.join('、'),item.date?.replaceAll('-','.'),images].filter(Boolean).join('　·　');
+  return {item,label,meta};
+}
+export function estimateSize(items) {
+  if(!items.length)return '';
+  if(items.some(row=>!Number.isSafeInteger(row.bytes)||row.bytes<=0))return '大小待确认';
+  const bytes=items.reduce((sum,row)=>sum+row.bytes,0);
+  if(bytes<1048576)return '约 '+Math.max(1,Math.round(bytes/1024))+' KiB';
+  const mib=bytes/1048576;
+  return '约 '+(mib<10?Math.round(mib*10)/10:Math.round(mib))+' MiB';
+}
+
+function publicPath(value) {
+  if(typeof value!=='string'||!Object.hasOwn(kinds,value.split('/')[1]))return false;
+  try {
+    const path=decodeURIComponent(value);
+    return /^\/[a-z-]+\/(?:[\p{L}\p{N}_-]+\/)+$/u.test(path)&&!/%2f/i.test(value);
+  }catch{return false;}
+}
+
+// Parallelize pages OR images within one page, never both at the same time.
+const concurrency=3;
+async function eachLimited(items,limit,signal,visit) {
+  let next=0;
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{
+    while(next<items.length){
+      signal.throwIfAborted();
+      const i=next++;
+      await visit(items[i],i);
+    }
+  }));
+}
 export function entryFile(item,index) {
   const title=Array.from(item.title.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim()).slice(0,48).join('');
   return `${kinds[item.kind]}/${String(index+1).padStart(3,'0')} ${title || '正文'}.html`;
@@ -45,7 +82,7 @@ export function assetSource(raw,origin) {
 async function commentRequest(server,query,transport,signal) {
   const url=new URL(server.replace(/\/$/,'')+'/api/comment');
   url.search=new URLSearchParams({...query,lang:'zh-CN'});
-  const res=await transport(commentReadURL(url.href),{credentials:'omit',mode:'cors',redirect:'error',referrerPolicy:'no-referrer',signal});
+  const res=await transport(commentReadURL(url.href),{credentials:'omit',mode:'cors',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal});
   if(!res.ok) throw Error('评论服务未响应');
   const body=await res.json();
   if(body.errno || !body.data) throw Error('评论读取失败');
@@ -179,42 +216,48 @@ function imageType(bytes){
   return '';
 }
 
-function archiveMedia(zip,request,origin) {
+function archiveMedia(zip,request,origin,signal,limit) {
   const saved=new Map();
   let serial=0;
+  async function save(source,raw,inline) {
+    let bytes;
+    if(inline){
+      const decoded=atob(raw.slice(inline[0].length));
+      bytes=new Uint8Array(decoded.length);
+      for(let i=0;i<bytes.length;i++)bytes[i]=decoded.charCodeAt(i);
+    }else{
+      const response=await request(source);
+      if(!response.ok || !/^image\/(jpeg|png|gif|webp|avif)(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error();
+      bytes=new Uint8Array(await response.arrayBuffer());
+    }
+    signal.throwIfAborted();
+    const ext=imageType(bytes);
+    if(!ext)throw Error();
+    const name=`images/${++serial}.${ext}`;
+    zip.add(name,bytes);
+    return name;
+  }
   return async (body,entry,notes,comment=false)=>{
     body.querySelectorAll(drop).forEach(node=>node.remove());
     const images=Array.from(body.querySelectorAll('img'));
-    for (const img of images) {
+    await eachLimited(images,limit,signal,async img=>{
       delete img.dataset.offline;
       const raw=img.getAttribute('src')||'';
-      if(img.closest('.emoji,.wl-emoji') || img.classList.contains('wl-emoji')){img.replaceWith(img.alt||'');continue;}
+      if(img.closest('.emoji,.wl-emoji') || img.classList.contains('wl-emoji')){img.replaceWith(img.alt||'');return;}
       const inline=entry.kind==='allsis' && /^data:(?:image\/(?:png|jpeg|gif|webp)|application\/octet-stream);base64,/i.exec(raw);
       const source=assetSource(raw,origin);
       try {
         if(!source&&!inline)throw Error();
-        if(source && saved.has(source)) {img.dataset.offline=saved.get(source);continue;}
-        let bytes;
-        if(inline){
-          const decoded=atob(raw.slice(inline[0].length));
-          bytes=new Uint8Array(decoded.length);
-          for(let i=0;i<bytes.length;i++)bytes[i]=decoded.charCodeAt(i);
-        }else{
-          const response=await request(source);
-          if(!response.ok || !/^image\/(jpeg|png|gif|webp|avif)(?:;|$)/i.test(response.headers.get('content-type')||''))throw Error();
-          bytes=new Uint8Array(await response.arrayBuffer());
+        if(source&&!saved.has(source)){
+          // Share in-flight reads, never keep a failed response or a page snapshot.
+          saved.set(source,save(source).catch(error=>{saved.delete(source);throw error;}));
         }
-        const ext=imageType(bytes);
-        if(!ext)throw Error();
-        const name=`images/${++serial}.${ext}`;
-        zip.add(name,bytes);
-        img.dataset.offline=name;
-        if(source)saved.set(source,name);
-      }catch(error){
-        if(error.name==='AbortError')throw error;
+        img.dataset.offline=await (source?saved.get(source):save(null,raw,inline));
+      }catch{
+        signal.throwIfAborted();
         notes.push(comment?'评论图片未收录':'正文图片未收录');
       }
-    }
+    });
   };
 }
 async function renderReplies(rows,label,media,item,notes) {
@@ -282,41 +325,52 @@ async function entryDocument(item,ctx) {
 
 export async function createArchive(items,{comments=false,server,origin=location.origin,
   signal=new AbortController().signal,transport=fetch,progress=()=>{}}={}) {
-  // Ignore introductory and information pages from older catalogs.
-  items=items.filter(item=>item.url!=='/' && Object.hasOwn(kinds,item.kind));
+  // Ignore stale links, duplicates, reports and non-article pages.
+  const seen=new Set();
+  items=items.filter(item=>{
+    if(!publicPath(item.url)||!item.url.startsWith('/'+item.kind+'/')||seen.has(item.url))return false;
+    seen.add(item.url);
+    return true;
+  });
   const zip=new Zip();
   const paths=new Map(items.map((item,i)=>[item.url,entryFile(item,i)]));
-  const request=(url,options={})=>transport(url,{...options,credentials:'omit',redirect:'error',
-    referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])});
+  const request=(url,options={})=>{
+    signal.throwIfAborted();
+    return transport(url,{...options,credentials:'omit',redirect:'error',cache:'no-store',
+      referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])});
+  };
   // Public issue reports share the comment service but never belong in a download.
-  const queries=comments ? items.map(item=>item.thread).filter(path=>
-    path && !/^\/feedback(?:\/|$)/.test(path)) : [];
+  const queries=comments ? items.map(item=>item.thread).filter(publicPath) : [];
   const active=await activeThreads([...new Set(queries)],server,request,signal);
   const thread=async (path,notes)=>{
     if(!active.has(path))return [];
     try{return await publicThread(server,path,request,signal);}
     catch {signal.throwIfAborted();notes.push('评论读取失败');return [];}
   };
-  const ctx={request,media:archiveMedia(zip,request,origin),paths,comments,thread};
-  const records=[];
-  for(const [index,item] of items.entries()){
-    signal.throwIfAborted();
-    progress(index+1,items.length);
+  const media=archiveMedia(zip,request,origin,signal,items.length===1?concurrency:1);
+  const ctx={request,media,paths,comments,thread};
+  const records=[],pages=[];
+  let done=0;
+  await eachLimited(items,concurrency,signal,async (item,index)=>{
     let file=paths.get(item.url),notes=[];
     try {
       const page=await entryDocument(item,ctx);
       notes=page.notes;
-      zip.add(file,page.html);
+      pages[index]=page.html;
     } catch {
       signal.throwIfAborted();
       file=null;notes.push('正文读取失败');
     }
-    records.push({title:item.title,section:kinds[item.kind],groups:item.groups,date:item.date||'',file,notes});
-  }
+    signal.throwIfAborted();
+    records[index]={title:item.title,section:kinds[item.kind],groups:item.groups,date:item.date||'',file,notes};
+    progress(++done,items.length);
+  });
   signal.throwIfAborted();
+  pages.forEach((html,i)=>zip.add(records[i].file,html));
   const count=records.filter(r=>r.file).length;
   if(!count)throw Error('未能读取正文，请检查网络后重试。');
-  const incomplete=records.filter(r=>r.notes.length).length;
+  const retry=items.filter((item,i)=>records[i].notes.length);
+  const incomplete=retry.length;
   let index=`<p>共 ${count} 项${incomplete?'，其中部分内容未能收录，详见各项说明':''}。</p>`;
   for(const section of Object.values(kinds)){
     const entries=records.filter(r=>r.section===section);
@@ -331,5 +385,5 @@ export async function createArchive(items,{comments=false,server,origin=location
   }
   zip.add('目录.html',offlinePage('女议文库',index,false));
   zip.add('manifest.json',JSON.stringify({comments,items:records},null,2));
-  return {blob:zip.finish(),count,incomplete};
+  return {blob:zip.finish(),count,incomplete,retry};
 }
