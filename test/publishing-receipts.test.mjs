@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { S3Client } from '@aws-sdk/client-s3';
 import { createReceipts, createR2Objects } from '../publishing/lib/receipts.mjs';
 import { createReceiver } from '../publishing/lib/receiver.mjs';
-import { createConfiguredReceiver } from '../api/publishing.mjs';
+import { createConfiguredReceiver } from './legacy-receiver.mjs';
 import { catalog, token, request, gitService } from './helpers.mjs';
 
 const id = randomUUID(), bucket = 'test-private';

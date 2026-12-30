@@ -12,6 +12,10 @@
   ],
   "headers": [
     {
+      "source": "/.well-known/library-revision.json",
+      "headers": [ { "key": "Cache-Control", "value": "no-store, max-age=0" }, { "key": "X-Robots-Tag", "value": "noindex" } ]
+    },
+    {
       "source": "/images/responsive/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
@@ -59,10 +63,6 @@
   ],
   "installCommand": "npm ci --omit=dev",
   "functions": {
-    "api/publishing.mjs": {
-      "maxDuration": 60,
-      "includeFiles": "publishing/**"
-    },
     "api/notifications.mjs": {
       "maxDuration": 30,
       "includeFiles": "notifications/**"

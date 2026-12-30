@@ -101,6 +101,8 @@ stage hugo hugo --gc --cleanDestinationDir --baseURL "${WEBSITE_PUBLIC_ORIGIN:-h
 # Prepare responsive article previews, shared archive images and the full font.
 stage assets node scripts/optimize-deployment.mjs public
 
+stage evidence node scripts/release-evidence.mjs
+
 # Check the final bytes, including generated feeds and static files.
 # Only reuse the reviewed image bytes under the matching audit policy.
 REVIEWED_IMAGES_SHA256=8901fc065908abb7e23903c62b6d06022da4ad100847065dca9c858f1bb7df81

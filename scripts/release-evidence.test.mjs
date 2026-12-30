@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdir,mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createHash,randomUUID} from 'node:crypto';
+import {writeEvidence} from './release-evidence.mjs';
+test('only exclusive owners are proven and nothing identifying reaches the public manifest',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'library-evidence-'));t.after(()=>rm(dir,{force:true,recursive:true}));
+ for(const name of ['content','data','layouts','assets','static','config'])await mkdir(join(dir,name));
+ const hash=s=>createHash('sha256').update(s).digest('hex');
+ const [a,b,c]=Array.from({length:3},()=>'/images/articles/'+randomUUID()+'.webp');
+ await writeFile(join(dir,'content/a.md'),'TEST_PRIVATE_SENTINEL '+[a,a,b,c].join(' '));
+ await writeFile(join(dir,'content/b.md'),b.replace('-','%2D'));
+ await writeFile(join(dir,'data/ref.json'),JSON.stringify(c));
+ const {owners}=await writeEvidence(dir,'a'.repeat(40));
+ assert.equal(owners[hash(a)],hash('content/a.md'));assert.equal(owners[hash(b)],null);assert.equal(owners[hash(c)],null);
+ const result=await readFile(join(dir,'public/.well-known/library-revision.json'),'utf8');
+ for(const text of ['TEST_PRIVATE_SENTINEL','content/a.md',a,b,c])assert.ok(!result.includes(text));
+ await assert.rejects(writeEvidence(dir,'not-valid'));
+});

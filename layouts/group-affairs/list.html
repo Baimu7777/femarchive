@@ -3,13 +3,32 @@
     <div class="shell archive-shell posts-layout">
       <section class="archive-panel publication-directory posts-main">
         <h1 class="interior-page-title">{{ .Title }}</h1>
-        {{ if .RegularPages }}
-          {{ $paginator := .Paginate .RegularPages.ByDate.Reverse }}
+        {{ $all := (site.GetPage "/group-affairs").RegularPages.ByDate.Reverse }}
+        {{ $chats := where $all "Params.tags" "intersect" (slice "闲聊楼") }}
+        {{ $isChat := .Params.chat_archive | default false }}
+        <nav class="archive-chip-row" aria-label="组务存档分类">
+          <a class="chip chip--category chip--link" href="{{ "group-affairs/" | relLangURL }}"{{ if not $isChat }} aria-current="page"{{ end }}>全部（{{ len $all }}）</a>
+          <a class="chip chip--category chip--link" href="{{ "group-affairs/chat/" | relLangURL }}"{{ if $isChat }} aria-current="page"{{ end }}>闲聊楼（{{ len $chats }}）</a>
+        </nav>
+        {{ if $isChat }}
+          {{ if $chats }}
+            {{ $paginator := .Paginate $chats }}
+            <div class="archive-grid">
+              {{ range $paginator.Pages }}{{ partial "card.html" (dict "page" . "compact" true) }}{{ end }}
+            </div>
+            {{ template "_internal/pagination.html" . }}
+          {{ else }}
+            <p class="empty-state">暂无公开的闲聊合集。</p>
+          {{ end }}
+        {{ else if $all }}
+          {{ $paginator := .Paginate $all }}
           {{ partial "archive-list-body.html" (dict "page" . "paginator" $paginator) }}
         {{ else }}
           <p class="empty-state">暂无公开存档。</p>
         {{ end }}
-        <a class="discussion-archive-back" href="{{ "affairs/" | relLangURL }}#group-affairs">← 返回组内事务</a>
+        {{ if not $isChat }}
+          <a class="discussion-archive-back" href="{{ "affairs/" | relLangURL }}#group-affairs">← 返回组内事务</a>
+        {{ end }}
       </section>
     </div>
   </div>

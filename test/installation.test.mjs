@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createConfiguredReceiver } from '../api/publishing.mjs';
+import { createConfiguredReceiver } from './legacy-receiver.mjs';
 import { createReceiver } from '../publishing/lib/receiver.mjs';
 import { readFileSync } from 'node:fs';
 import { catalog, request, gitService, memoryObjects, fixture } from './helpers.mjs';

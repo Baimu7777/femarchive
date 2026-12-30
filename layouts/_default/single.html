@@ -40,13 +40,13 @@
           </header>
 
           {{/* 正文里提到的词条会自动互链；词条自己的页面不链自己。 */}}
-          <div class="article-content prose" data-lexicon-self="{{ if eq .Section "lexicon" }}{{ .RelPermalink }}{{ end }}">
+          <div class="article-content prose{{ if and (eq .Section "group-affairs") (in $tags "闲聊楼") }} chat-archive{{ end }}" data-lexicon-self="{{ if eq .Section "lexicon" }}{{ .RelPermalink }}{{ end }}">
             {{ .Content }}
           </div>
           {{ partial "download-entry.html" . }}
         </article>
 
-        {{ if eq .Section "group-affairs" }}
+        {{ if and (eq .Section "group-affairs") (not (in $tags "闲聊楼")) }}
           <a class="discussion-archive-back" href="{{ .CurrentSection.RelPermalink }}">← 返回{{ .CurrentSection.Title }}</a>
         {{ end }}
 
@@ -58,6 +58,7 @@
               <h2 class="sidebar-card__title" id="group-affairs-title">
                 <a href="{{ .RelPermalink }}">{{ .Title }} <span aria-hidden="true">→</span></a>
               </h2>
+              <a class="chip chip--category chip--link" href="{{ "group-affairs/chat/" | relLangURL }}">闲聊楼</a>
               {{ if $discussions }}
                 <ul>
                   {{ range first $previewLimit $discussions }}

@@ -31,9 +31,11 @@ const { gitService } = await import(${JSON.stringify(new URL('./helpers.mjs', im
 const env = JSON.parse(process.argv[2]);
 const url = operation => 'https://website.example/api/publishing?operation=' + operation;
 const read = async response => ({ status: response.status, body: await response.json() });
-const receive = entry.createConfiguredReceiver(env, { fetch: gitService().fetch });
+const { createConfiguredReceiver } = await import(${JSON.stringify(new URL('./legacy-receiver.mjs', import.meta.url).href)});
+const receive = createConfiguredReceiver(env, { fetch: gitService().fetch });
 const result = { fetchHandler: typeof entry.default?.fetch };
-result.handler = await read(await entry.default.fetch(new Request(url('catalog'), { headers: { authorization: 'Bearer ' + ${JSON.stringify(token)} } })));
+const retired = await entry.default.fetch(new Request(url('catalog'), { headers: { authorization: 'Bearer ' + ${JSON.stringify(token)} } }));
+result.handler = { status: retired.status, body: await retired.text() };
 result.catalog = await read(await receive(new Request(url('catalog'), { headers: { authorization: 'Bearer ' + ${JSON.stringify(token)} } })));
 result.asset = await read(await receive(new Request(url('asset'), { method: 'POST', headers: { authorization: 'Bearer ' + ${JSON.stringify(token)}, 'content-type': 'image/webp', 'idempotency-key': '2f1c1d0e-8a4b-4c9d-9e7f-0a1b2c3d4e5f', 'x-publishing-confirmed': '1' }, body: new Uint8Array([82, 73, 70, 70]) })));
 process.stdout.write(JSON.stringify(result));
@@ -47,7 +49,7 @@ const run = (env, flags = []) => JSON.parse(execFileSync(process.execPath, [...f
 test('entry point imports and answers without configuration when the image module is unavailable', () => {
   const result = run({});
   assert.equal(result.fetchHandler, 'function');
-  assert.deepEqual(result.handler, { status: 503, body: unavailable });
+  assert.deepEqual(result.handler, { status: 410, body: '' });
   assert.deepEqual(result.catalog, { status: 503, body: unavailable });
   assert.deepEqual(result.asset, { status: 503, body: unavailable });
 });
@@ -57,7 +59,7 @@ test('configured non-image operations keep working while image publishing fails 
   assert.equal(result.catalog.status, 200);
   assert.deepEqual(result.catalog.body.categories, ['娴聊杂谈', '女思女论', '时姃短评', '妟谈女社', 'Herstory']);
   assert.deepEqual(result.asset, { status: 503, body: unavailable });
-  assert.deepEqual(result.handler, { status: 503, body: unavailable });
+  assert.deepEqual(result.handler, { status: 410, body: '' });
 });
 
 // The deployment runtime starts Node with --no-experimental-require-module in
@@ -70,5 +72,19 @@ test('entry point loads under the module flags the deployment runtime imposes', 
   assert.equal(result.catalog.status, 200);
   assert.equal(result.catalog.body.categories.includes('思考讨论'), false);
   assert.deepEqual(result.asset, { status: 503, body: unavailable });
-  assert.deepEqual(result.handler, { status: 503, body: unavailable });
+  assert.deepEqual(result.handler, { status: 410, body: '' });
+});
+
+test('retired endpoint never accepts traffic or reads input', async () => {
+  const api = await import('../api/publishing.mjs');
+  assert.deepEqual(Object.keys(api), ['default']);
+  const unreadable = new Proxy({}, { get() { throw Error('unexpected access'); } });
+  for (const request of [unreadable, ...['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+    .map(method => new Request('https://website.example/api/publishing?operation=release', { method }))]) {
+    const res = await api.default.fetch(request);
+    assert.equal(res.status, 410);
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    assert.equal(res.headers.has('location'), false);
+    assert.equal(await res.text(), '');
+  }
 });

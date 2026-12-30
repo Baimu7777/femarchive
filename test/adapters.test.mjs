@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { request, token, gitService } from './helpers.mjs';
+import api from '../api/publishing.mjs';
 let entry, receipts;
-try { entry = await import('../api/publishing.mjs'); receipts = await import('../publishing/lib/receipts.mjs'); } catch (error) { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; }
-test('Vercel exposes a Web Request fetch handler', () => assert.equal(typeof entry?.default?.fetch, 'function'));
+try { entry = await import('./legacy-receiver.mjs'); receipts = await import('../publishing/lib/receipts.mjs'); } catch (error) { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; }
+test('Vercel exposes a Web Request fetch handler', () => assert.equal(typeof api.fetch, 'function'));
 const check = (name, fn) => test(name, { skip: !entry }, fn);
 check('production factory is disabled for missing or invalid configuration without network', async () => {
   let calls = 0;

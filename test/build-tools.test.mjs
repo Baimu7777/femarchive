@@ -43,7 +43,7 @@ test('all four pinned archives survive an offline rebuild, while every gate stil
   assert.equal(first.status,0,first.stderr);
   const second = run('offline');
   assert.equal(second.status,0,second.stderr);
-  const steps = ['scripts/check-slugs.mjs','scripts/link-titles.mjs','--gc','scripts/optimize-deployment.mjs','scripts/audit-publication.mjs'];
+  const steps = ['scripts/check-slugs.mjs','scripts/link-titles.mjs','--gc','scripts/optimize-deployment.mjs','scripts/release-evidence.mjs','scripts/audit-publication.mjs'];
   assert.deepEqual((await readFile(join(cwd,'steps'),'utf8')).trim().split('\n'),[...steps,...steps]);
   assert.match(second.stderr,/audit.+[0-9]+[.,][0-9]+s/);
   assert.equal((await readdir(cache)).length,4);
