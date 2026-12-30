@@ -1,7 +1,8 @@
+import {visibleRows} from '../notifications/comment-moderation.mjs';
 import { latestArticleComments } from '../static/js/article-activity.js';
 
 const publicOrigin = 'https://herarchive.feminism-nv.top';
-const recentComments = 'https://waline.feminism-nv.top/api/comment?type=recent&count=0';
+const recentComments = 'https://waline.feminism-nv.top/api/comment?type=recent&count=50';
 
 export async function getArticleActivity(request, fetchComments = fetch) {
   if (request.method !== 'GET') {
@@ -18,7 +19,7 @@ export async function getArticleActivity(request, fetchComments = fetch) {
     const { errno, data } = await response.json();
     if (errno || !Array.isArray(data)) throw new Error('Invalid comment feed');
 
-    return Response.json(latestArticleComments(data), {
+    return Response.json(latestArticleComments(visibleRows(data)), {
       headers: { 'Cache-Control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' },
     });
   } catch {

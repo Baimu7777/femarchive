@@ -1,3 +1,4 @@
+import {blockedBody,reserveSubmission} from './comment-moderation.mjs';
 import {commentPrivacy} from './comment-privacy.mjs';
 import {automaticName,readHistory,labelRows} from './anonymous.mjs';
 import {readThread} from './comment-reader.mjs';
@@ -20,7 +21,7 @@ function commentRejection(result,status){
  return {errno:code||1,errmsg:message+reference};
 }
 
-export function createCommentBridge({service,numberService=()=>service,store,origin,waline,forumOrigins,privacy=commentPrivacy(origin,forumOrigins),secret,reportEditToken,fetch:transport=fetch,now=Date.now}){
+export function createCommentBridge({service,guardSubmissions=false,numberService=()=>service,store,origin,waline,forumOrigins,privacy=commentPrivacy(origin,forumOrigins),secret,reportEditToken,fetch:transport=fetch,now=Date.now}){
  const burst=createWindowLimiter(30,60000,now);
  const lookupBurst=createWindowLimiter(30,60000,now);
  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','cache-control':'private, no-store'}});
@@ -70,16 +71,25 @@ export function createCommentBridge({service,numberService=()=>service,store,ori
    // is counted: the address is limited first, in memory and then in storage,
    // before this request reaches the comment service at all.
    // Read-only editability lookups have their own address and visitor limits.
-   // Keep the original write keys so a rollout cannot reset sending limits.
-   const limits=ownership?'limits/ownership':'limits';
-   if(ip){
-    if(!(ownership?lookupBurst:burst)(ip))return json({errno:1,errmsg:'发送过于频繁，请稍后重试。'},429);
-    if(secret&&!await reserveCount(store,limits+'/address/'+addressKey(secret,ip)+'/'+Math.floor(now()/600000),30))return json({errno:1,errmsg:'发送过于频繁，请稍后重试。'},429);
+   const submit=!ownership&&!update;
+   if(submit && blockedBody(body.comment))
+    return json({errno:1,errmsg:'此内容已被拦截。'},400);
+   if(submit && guardSubmissions && (typeof body.turnstile!=='string' ||
+       !body.turnstile.trim() || body.turnstile.length>2048))
+    return json({errno:1,errmsg:'请重新完成人机验证。'},400);
+   const tooFast=()=>json({errno:1,errmsg:'发送过于频繁，请稍后重试。'},429);
+   if(ip && !(ownership?lookupBurst:burst)(ip))return tooFast();
+   if(!(submit && guardSubmissions)){
+    // Keep the old counters for likes and owner checks, separate from comments.
+    const limits=ownership?'limits/ownership':'limits';
+    if(ip && secret && !await reserveCount(store,limits+'/address/'+addressKey(secret,ip)+'/'+Math.floor(now()/600000),30))return tooFast();
+    if(!await reserveCount(store,limits+'/'+owner+'/'+Math.floor(now()/60000),20))return tooFast();
    }
-   const rateKey=`${limits}/${owner}/${Math.floor(now()/60000)}`;let allowed=false;
-   for(let i=0;i<5;i++){const record=await store.read(rateKey),count=record?.value.count||0;if(count>=20)return json({errno:1,errmsg:'发送过于频繁，请稍后重试。'},429);if(await store.write(rateKey,{count:count+1},record?.etag??null)){allowed=true;break;}}
-   if(!allowed)return json({errno:1,errmsg:'暂时无法发送。'},503);
    if(ownership)return json({errno:0,data:await Promise.all(body.map(report=>service.owns(cookie,report)))});
+   if(submit && guardSubmissions){
+    const reason=await reserveSubmission({store,secret,owner,ip,body,now:now()});
+    if(reason)return json({errno:1,errmsg:reason},429);
+   }
    if(edit){
     if(!await service.owns(cookie,{id:body.id,path:body.url}))return json({errno:1,errmsg:'只有这条申报的提交者可以修改。'},403);
     const updated=await transport(target.origin+'/api/comment/'+encodeURIComponent(body.id)+'?lang=zh-CN',{
@@ -93,7 +103,7 @@ export function createCommentBridge({service,numberService=()=>service,store,ori
    // Waline checks the site origin. Use the configured origin validated above.
    const headers={'content-type':'application/json',origin};
    if(!update){
-    for(const key of ['token','user','user_id','email','mail','link','avatar','type'])delete body[key];
+    for(const key of Object.keys(body))if(!['nick','comment','url','pid','rid','at','ua','turnstile'].includes(key))delete body[key];
     if(service.anonymousName&&automaticName(body.nick)){
      try{
       body.nick=await service.anonymousName(cookie,body.url,()=>readHistory({origin,waline:target.origin,transport},body.url));
