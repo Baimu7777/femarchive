@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync,readFileSync,mkdtempSync,rmSync,copyFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+
+test('guide resolves only a complete issue and uses the generated public URLs',t=>{
+ const root=mkdtempSync(join(tmpdir(),'edition-test-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ for(const dir of ['content/news','content/lexicon','layouts/partials','data','static/css','static/js'])mkdirSync(join(root,dir),{recursive:true});
+ const write=(name,s)=>writeFileSync(join(root,name),s);
+ for(const file of ['layouts/partials/new-stories.html','layouts/partials/notification-center.html','layouts/partials/preview-text.html','static/js/new-stories.js','static/css/new-stories.css','static/js/notifications.js'])copyFileSync(file,join(root,file));
+ write('hugo.toml','baseURL="https://example.org/"');
+ write('layouts/index.html','{{ partial "notification-center.html" . }}');
+ write('layouts/partials/notice-catalog.html','{{ return (dict "version" "1") }}');
+ const issue={enabled:true,id:'A',label:'第壹期',rows:[[{section:'news',title:'甲',label:'头条',fireworks:true}],[{section:'lexicon',title:'乙',label:'词条'}]]};
+ const render=()=>{
+  write('data/edition_guide.json',JSON.stringify(issue));
+  execFileSync('hugo',['--source',root,'--noBuildLock'],{stdio:'pipe'});
+  return readFileSync(join(root,'public/index.html'),'utf8');
+ };
+ write('content/news/a.md','---\ntitle: 甲\nurl: /news/999/\ndescription: 最新导语\n---\n正文');
+ const hidden=()=>assert.doesNotMatch(render(),/data-guide-open|data-new-stories/);
+ hidden();
+ write('content/lexicon/b.md','---\ntitle: 乙\n---\n词条正文');
+ const page=render();
+ assert.match(page,/data-edition="A"/);
+ assert.match(page,/href="\/news\/999\/"/);
+ assert.match(page,/最新导语/);
+ assert.match(page,/data-guide-open/);
+ assert.equal(page.match(/<canvas/g)?.length,1);
+ write('content/news/other.md','---\ntitle: 甲\n---\n正文');
+ hidden();
+ issue.rows[0][0].path='/news/999/';
+ issue.rows[0][0].title='旧标题';
+ issue.id='B';
+ assert.match(render(),/data-edition="B"/);
+ issue.rows[0][0].path='https://example.org/news/999/';
+ hidden();
+ issue.rows[0][0].path='/news/999/';
+ issue.enabled=false;
+ hidden();
+});

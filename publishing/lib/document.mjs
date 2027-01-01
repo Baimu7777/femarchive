@@ -416,6 +416,7 @@ export function writeDocument(value, body, previous, plan) {
       // The date Hugo shows and sorts by. A news item keeps the day it
       // happened; everything else is dated when the archive first takes it.
       date: news && value.publishDate ? value.publishDate : plan.date,
+      ...(value.section === "news" && plan.date ? { synced_at: plan.date } : {}),
       license: value.license ?? '该作品版权归原作者所有。',
       ...(value.presentation ? { publication_layout: value.presentation } : {}),
       ...(INDEX_LETTERS.has(value.initial) ? { initial: value.initial } : {}),

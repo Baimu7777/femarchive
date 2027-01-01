@@ -35,8 +35,14 @@ test('the fourth editor pick follows the news section without changing when olde
       ['/posts/261024/','/posts/261001/','/posts/261052/',news,'/lexicon/'+term+'/']);
   }
   check('/news/a/');
+  mkdirSync(join(dir,'data'));
+  put('data/news_sync.json',JSON.stringify({'/news/a/':'2024-04-11T00:00:00Z'}));
+  put('content/news/c.md',front('早前新闻刚入库','2023-01-01','synced_at: "2024-05-01T00:00:00Z"'));
   put('content/news/b.md',front('新稿','2024-04-01'));
   check('/news/b/');
+  const latest=()=>readFileSync(join(dir,'public/index.html'),'utf8').split('id="publication-latest-list">')[1].split('</ul>')[0];
+  assert.match(latest(),/早前新闻刚入库[\s\S]*首则[\s\S]*新稿/);
   put('content/news/a.md',front('旧稿修订','2024-03-01','lastmod: 2024-06-01'));
   check('/news/b/');
+  assert.match(latest(),/旧稿修订[\s\S]*早前新闻刚入库/);
 });

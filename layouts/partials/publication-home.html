@@ -30,9 +30,21 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- /* Earlier news lacks a sync timestamp. Keep this backfill outside the signed documents. */ -}}
+{{- $latest := slice -}}
+{{- $backfill := site.Data.news_sync | default dict -}}
+{{- range $all -}}
+  {{- $stamp := .Lastmod.UnixMilli -}}
+  {{- if eq .Section "news" -}}
+    {{- with .Params.synced_at | default (index $backfill .RelPermalink) -}}
+      {{- $stamp = math.Max $stamp (time.AsTime .).UnixMilli | int -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $latest = $latest | append (dict "stamp" $stamp "Title" .Title "RelPermalink" .RelPermalink) -}}
+{{- end -}}
 {{- $feeds := slice
   (dict "key" "editors" "title" "编辑选读" "items" (first 5 $picks))
-  (dict "key" "latest" "title" "最新更新" "items" (sort $all "Lastmod" "desc"))
+  (dict "key" "latest" "title" "最新更新" "items" (sort $latest "stamp" "desc"))
   (dict "key" "comments" "title" "最新评论" "items" (slice))
 -}}
 

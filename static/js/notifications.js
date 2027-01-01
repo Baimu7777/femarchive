@@ -1,6 +1,7 @@
 import {updatePublicState,safeNoticeURL,sessionWanted,wantSession,canReuseBaseline} from './notification-state.js?v=2';
 const dialog=document.querySelector('[data-notice-dialog]');
 if(dialog){
+ const guide=dialog.querySelector("[data-guide-open]");
  const list=dialog.querySelector('[data-notice-list]'),status=dialog.querySelector('[data-notice-status]'),unread=dialog.querySelector('[data-notice-unread]'),all=dialog.querySelector('[data-notice-read-all]'),more=dialog.querySelector('[data-notice-more]');
  const helpNotes=dialog.querySelectorAll('[data-notice-help]');
  const publicKey='archive-notice-updates:v1';
@@ -96,7 +97,7 @@ if(dialog){
  }
  for(const trigger of document.querySelectorAll('[data-notice-open]'))trigger.addEventListener('click',()=>{dialog.showModal();const first=enabled&&!sessionWanted(localStorage);if(first)wantSession(localStorage);render();refresh(first||(enabled&&!personalReady)||Date.now()-lastCheck>30000);});
  dialog.querySelector('[data-notice-close]').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog){const rect=dialog.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dialog.close();}});
- for(const button of dialog.querySelectorAll('[data-notice-tab]'))button.addEventListener('click',()=>{tab=button.dataset.noticeTab;for(const other of dialog.querySelectorAll('[data-notice-tab]'))other.setAttribute('aria-selected',String(other===button));dialog.querySelector('[role=tabpanel]').setAttribute('aria-labelledby',button.id);render();});
+ for(const button of dialog.querySelectorAll('[data-notice-tab]'))button.addEventListener('click',()=>{tab=button.dataset.noticeTab;if(guide)guide.hidden=tab!=="updates";for(const other of dialog.querySelectorAll('[data-notice-tab]'))other.setAttribute('aria-selected',String(other===button));dialog.querySelector('[role=tabpanel]').setAttribute('aria-labelledby',button.id);render();});
  all.addEventListener('click',async()=>{if(tab==='updates'){updates.items=updates.items.map(x=>({...x,read:true}));write(publicKey,updates);render();return;}if(busy)return;busy=true;const through=personal.through;try{await api('',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({through})});personal.items=personal.items.map(x=>x.id<=through?{...x,read:true}:x);await readInbox();}catch(e){error=e.message;}finally{busy=false;render();}});
  more.addEventListener('click',()=>refresh(true,nextCursor));
  const visible=()=>{if(document.visibilityState==='visible')refresh();};document.addEventListener('visibilitychange',visible);window.addEventListener('focus',visible);window.addEventListener('storage',event=>{if(event.key===publicKey){

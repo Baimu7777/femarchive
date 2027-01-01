@@ -12,6 +12,7 @@ import { token, catalog, fixture, request, memoryObjects, gitService } from './h
 const slugPath = 'data/website-publication-slugs.json';
 function setup({ importedPosts = {}, slugs = true } = {}) {
   const remote = gitService({ slugs }), objects = memoryObjects();
+  if (slugs) remote.edit(slugPath, JSON.stringify({ posts: { [year]: 40 }, news: { [year]: 7 } }));
   const repository = createGitHubRepository({ token: 'synthetic-github-token', owner: 'site-owner', repo: 'site-repo', branch: 'main', publicOrigin: 'https://website.example', approvedPostPaths: Object.values(importedPosts).map(post => post.path), fetch: remote.fetch });
   const receipts = createReceipts(objects);
   return { remote, objects, receive: createReceiver({ token, forumOrigins: ['https://deny.example'], repository, receipts, catalog, importedPosts }) };
@@ -141,7 +142,7 @@ test('one batch numbers its new articles in order without gaps or repeats', asyn
   assert.equal(response.status, 200);
   const urls = (await response.json()).items.map(item => item.url);
   assert.deepEqual(urls, [`https://website.example/posts/${year}1041/`, `https://website.example/news/${year}2008/`, `https://website.example/posts/${year}1042/`]);
-  assert.deepEqual(counter(s.remote), { posts: { [year]: 42 }, news: { 26: 7, [year]: year === '26' ? 8 : 1 } });
+  assert.deepEqual(counter(s.remote), { posts: { [year]: 42 }, news: { [year]: 8 } });
 });
 
 test('two sends from the same baseline cannot both take one number', async () => {
@@ -168,6 +169,7 @@ test('news carries its own date and named source, no author or categories', asyn
   const result = await (await s.receive(request('publish', news()))).json();
   const document = readDocument(Buffer.from(s.remote.text(`content/news/${result.articleId}.md`)));
   assert.equal(document.metadata.date, '2026-03-26T16:03:16+08:00');
+  assert.ok(Number.isFinite(Date.parse(document.metadata.synced_at)));
   assert.equal(document.metadata.original_url, '[新华网](https://www.news.cn/item.html)');
   assert.equal(document.metadata.author, undefined);
   assert.equal(document.metadata.categories, undefined);

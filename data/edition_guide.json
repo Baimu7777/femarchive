@@ -1,0 +1,68 @@
+{
+  "enabled": true,
+  "id": "2027-01-01",
+  "label": "二〇二七年一月",
+  "rows": [
+    [
+      {
+        "section": "news",
+        "title": "反偷拍的最终答案——德国黑客亲手摧毁大型偷拍交易网站",
+        "label": "本期头条　／　汉堡",
+        "fireworks": true,
+        "path": "/news/272004/"
+      }
+    ],
+    [
+      {
+        "section": "news",
+        "title": "日本一男性被少年砍伤入院，可惜没死",
+        "label": "名古屋",
+        "fireworks": true,
+        "path": "/news/272006/"
+      },
+      {
+        "section": "news",
+        "title": "「杰克辣条」遇袭，那个女人非得是为猫死的，才配被惋惜？",
+        "label": "阜南",
+        "fireworks": true,
+        "headline": "「杰克辣条」及妻子遇袭受伤送医，另有一名商户遇害",
+        "path": "/news/272002/"
+      }
+    ],
+    [
+      {
+        "section": "news",
+        "title": "男星吸金，粉丝供钱，部分男性“应激”：一场错位的性别焦虑",
+        "label": "重庆",
+        "path": "/news/272003/"
+      },
+      {
+        "section": "news",
+        "title": "中国男留学生将东京一学生推下站台致其身亡，牠供称“只要是女性，谁都可以”",
+        "label": "东京",
+        "path": "/news/272007/"
+      },
+      {
+        "section": "news",
+        "title": "同在纽约遇害，两名华人女性获得的关注与援助远不及一名华人男性",
+        "label": "纽约",
+        "path": "/news/272001/"
+      }
+    ],
+    [
+      {
+        "section": "lexicon",
+        "title": "阿富汗剥夺姓名事件",
+        "label": "本期词条",
+        "path": "/lexicon/4a4d54e9-0689-4018-b382-65e33c2c6277/"
+      },
+      {
+        "section": "news",
+        "title": "厦门一女子突患罕见耳疾，听得见女声却听不见男声",
+        "label": "趣味旧闻",
+        "corner": true,
+        "path": "/news/272005/"
+      }
+    ]
+  ]
+}
