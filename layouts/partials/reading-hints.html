@@ -1,0 +1,5 @@
+{{- $reading := in (slice "posts" "lexicon" "news" "figures" "group-affairs") .Section -}}
+<p class="report-selection-hint{{ if $reading }} reading-hints{{ end }}">
+  <span>{{ if and .IsSection (eq .Section "lexicon") }}选中词条标题或释义，可复制或纠错。{{ else }}选中页面文字，可复制或纠错。{{ end }}</span>
+  {{ if $reading }}<span>链接打不开，请先确认是否指向境外网站。</span>{{ end }}
+</p>

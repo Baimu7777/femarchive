@@ -1,3 +1,11 @@
+.reading-interior .reading-hints {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1em;
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+
 /* Directory labels and dates should not require a second set of body fonts. */
 .reading-interior :is(.archive-card__meta, .archive-card__meta *, .archive-card__foot *,
   .sidebar-meta__note, .sidebar-meta__note *, .news-row__date, .news-row__date *,

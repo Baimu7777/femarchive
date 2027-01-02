@@ -1048,6 +1048,17 @@
     });
 
     const interiorToc = document.querySelector('.reading-interior [data-interior-toc]');
+    function revealRequirement(hash) {
+      if (!hash) return;
+      let target;
+      try { target = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { return; }
+      const fold = target?.closest('.rules-document--join .rules-content > details');
+      if (fold) fold.open = true;
+    }
+    if (document.querySelector('.rules-document--join .rules-content > details')) {
+      revealRequirement(window.location.hash);
+      window.addEventListener('hashchange', () => revealRequirement(window.location.hash));
+    }
     if (interiorToc) {
       // Measure once on open, including the final dimensions of loaded media.
       interiorToc.addEventListener('toggle', () => {
@@ -1068,7 +1079,11 @@
         }
       });
       interiorToc.addEventListener('click', (event) => {
-        if (event.target.closest('a')) interiorToc.open = false;
+        const link = event.target.closest('a');
+        if (link) {
+          revealRequirement(link.hash);
+          interiorToc.open = false;
+        }
       });
       document.addEventListener('click', (event) => {
         if (!interiorToc.contains(event.target)) interiorToc.open = false;

@@ -73,7 +73,7 @@
     <div class="lexicon-dialog__body">
       <div class="lexicon-dialog__heading"><h2 data-lexicon-title></h2><span data-lexicon-mark></span></div>
       <p class="term-aliases" data-lexicon-aliases hidden></p>
-      <p class="report-selection-hint">选中词条标题或释义，可复制或纠错。</p>
+      {{ partial "reading-hints.html" . }}
       <div class="lexicon-dialog__content" data-lexicon-content></div>
       <p class="download-entry"><a data-term-download href="{{ "downloads/" | relLangURL }}">{{ partial "download-icon.html" . }}下载本词条</a></p>
 <details class="feedback-entry"><summary>申报此词条问题</summary>{{ partial "feedback-editor.html" . }}</details>

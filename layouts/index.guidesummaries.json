@@ -1,0 +1,8 @@
+{{- $pages := where site.RegularPages "Section" "in" (slice "posts" "news" "figures") -}}
+{{- with site.GetPage "/lexicon" -}}{{- $pages = $pages | append .RegularPages -}}{{- end -}}
+{{- $summaries := newScratch -}}
+{{- range $pages -}}
+  {{- $summary := partial "preview-text.html" (dict "page" . "limit" 120) -}}
+  {{- $summaries.Set .RelPermalink (htmlUnescape (string $summary)) -}}
+{{- end -}}
+{{- $summaries.Values | jsonify -}}

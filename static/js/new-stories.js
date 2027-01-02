@@ -3,15 +3,46 @@ notice.querySelector('button').onclick=()=>notice.close();
 
 // Lead with a large shell, then fire the two smaller ones. Compute position from time so the burst
 // keeps its shape even when the browser skips a frame.
-function playFireworks(dialog) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const shells = [...dialog.querySelectorAll('.issue-sparks')].map((canvas, i) => {
-    const lead = !!canvas.closest(".gaz-lead");
+function playFireworks(dialog                  ,manual=false) {
+  if (!manual && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvases=[...dialog.querySelectorAll                   (".issue-sparks")];
+  if(!canvases.length) return;
+  const active=new Map                  ();
+  const observer=new IntersectionObserver(entries=>{
+    let delay=0;
+    for(const entry of entries){
+      const title=entry.target;
+      if(!entry.isIntersecting || entry.intersectionRatio<.35){
+        active.get(title)?.();
+        active.delete(title);
+        continue;
+      }
+      if(active.has(title)) continue;
+      const canvas=title.querySelector                   ("canvas") ;
+      const stop=launch(canvas,canvases.indexOf(canvas),delay,()=>{
+        observer.unobserve(title);
+        active.delete(title);
+      });
+      if(stop) active.set(title,stop);
+      delay=Math.min(1.54,delay+.77);
+    }
+  },{threshold:[0,.35],rootMargin:"0px 0px -12px"});
+  for(const canvas of canvases) observer.observe(canvas.parentElement );
+  return ()=>{
+    observer.disconnect();
+    for(const cancel of active.values()) cancel();
+    active.clear();
+  };
+}
+
+function launch(canvas                  ,i       ,delay       ,done         ){
+    const lead = canvas.dataset.size==="large";
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const ratio = Math.min(2, devicePixelRatio || 1);
     canvas.width = w * ratio;
     canvas.height = h * ratio;
     const ctx = canvas.getContext('2d');
+    if(!ctx) return;
     ctx.scale(ratio, ratio);
     ctx.lineCap = 'round';
     const radius = Math.min(w * .43, h * .44);
@@ -23,11 +54,11 @@ function playFireworks(dialog) {
       return {dx:Math.cos(a)*reach,dy:Math.sin(a)*reach,
         life:(lead ? 1.05 : .72)+Math.random()*.58,color:lead ? ["#c92923","#eb7417","#e2a027","#ffac18"][n%4] : colors[n%colors.length],phase:Math.random()*6};
     });
-    return time => {
+    const paint=(time       ) => {
       ctx.clearRect(0,0,w,h);
-      const t = time - .60 - i * .77;
+      const t = time - .60 - delay;
       if(t < -.42 || t > 1.65) return;
-      const dot = (px,py,r,color,alpha) => {
+      const dot = (px       ,py       ,r       ,color                        ,alpha       ) => {
         ctx.globalAlpha = alpha;
         ctx.fillStyle = color;
         ctx.beginPath(); ctx.arc(px,py,r,0,2*Math.PI); ctx.fill();
@@ -67,24 +98,29 @@ function playFireworks(dialog) {
         }
       }
     };
-  });
-  if (!shells.length) return;
-  const start=performance.now();
-  let frame;
-  function draw(now) {
-    const time=(now-start)/1000;
-    for(const paint of shells) paint(time);
-    if(time<2.3 + (shells.length-1)*.77 && dialog.open) frame=requestAnimationFrame(draw);
-  }
-  frame=requestAnimationFrame(draw);
-  dialog.addEventListener('close',()=>cancelAnimationFrame(frame),{once:true});
-}
-if (notice?.querySelectorAll) {
-  if(notice.open) playFireworks(notice);
-  new MutationObserver(()=>{if(notice.open) playFireworks(notice)})
-    .observe(notice,{attributes:true,attributeFilter:['open']});
+    let start                 ;
+    let frame       ;
+    function draw(now       ) {
+      start??=now;
+      const time=(now-start)/1000;
+      paint(time);
+      if(time<2.3+delay) frame=requestAnimationFrame(draw);
+      else done();
+    }
+    frame=requestAnimationFrame(draw);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      ctx.clearRect(0,0,w,h);
+    };
 }
 
+let stopEffects;
+function runEffects(){
+  stopEffects?.();
+  if(notice.open) stopEffects=playFireworks(notice);
+}
+new MutationObserver(runEffects).observe(notice,{attributes:true,attributeFilter:['open']});
+if(notice.open) runEffects();
 const guideButton = document.querySelector('[data-guide-open]');
 const seenKey = 'femarchive:guide:' + notice.dataset.edition;
 const replay = location.pathname === '/preview/' && ['localhost','127.0.0.1'].includes(location.hostname);
@@ -94,8 +130,47 @@ function seen() {
   }
   return true;
 }
+const picker=notice.querySelector('select');
+const latest=notice.querySelector('.gaz-grid');
+const statusLine=notice.querySelector('[role=status]');
+let request;
+function showGrid(grid){
+  notice.querySelector('.gaz-grid').replaceWith(grid);
+  statusLine.hidden=true;
+  notice.scrollTop=0;
+  if(notice.open) runEffects();
+}
+if(picker){
+  notice.addEventListener('close',()=>request?.abort());
+  picker.addEventListener('change',async()=>{
+    request?.abort();
+    if(!picker.value){ showGrid(latest); return; }
+    const controller=request=new AbortController();
+    statusLine.textContent='正在读取往期导读…';
+    statusLine.hidden=false;
+    try{
+      const response=await fetch(picker.value,{signal:controller.signal,mode:'same-origin',redirect:'error'});
+      if(!response.ok) throw Error();
+      const grid=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('.gaz-grid');
+      if(controller.signal.aborted) return;
+      if(!grid) throw Error();
+      showGrid(grid);
+      if(!grid.querySelector('a')){
+        statusLine.textContent='本期稿件已下架。';
+        statusLine.hidden=false;
+      }
+    }catch{
+      if(controller.signal.aborted) return;
+      picker.selectedIndex=0;
+      showGrid(latest);
+      statusLine.textContent='往期导读读取失败，已返回最新一期。';
+      statusLine.hidden=false;
+    }
+  });
+}
 function openPaper() {
   if (notice.open) return;
+  if(picker){ picker.selectedIndex=0; showGrid(latest); }
   notice.showModal();
   notice.scrollTop = 0;
   if (!replay) {

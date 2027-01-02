@@ -19,7 +19,7 @@ dialog.gazette{width:min(1020px,96vw);max-width:none;max-height:94dvh;box-sizing
 .gaz-grid .gaz-corner {background:#f3efdc;font-size:.9em}
 .gaz-grid a:hover strong {text-decoration:underline;text-underline-offset:4px}
 .issue-sparks {position:absolute;inset:-46px 0 auto;width:100%;height:155px;pointer-events:none;z-index:3}
-.gaz-lead .issue-sparks {top:50%;left:50%;transform:translate(-50%,-43%);width:min(100%,340px);height:304px}
+.issue-sparks[data-size="large"] {top:50%;left:50%;transform:translate(-50%,-43%);width:min(100%,340px);height:304px}
 .gazette header button:focus:not(:focus-visible) {outline:none}
 @media(max-width:680px){
   dialog.gazette {font-size:14px;padding:10px 12px 12px}
@@ -34,5 +34,12 @@ dialog.gazette{width:min(1020px,96vw);max-width:none;max-height:94dvh;box-sizing
   .gaz-grid .gaz-lead a {text-align:left;padding:10px 6px}
   .gaz-lead strong {font-size:clamp(20px,5.9vw,26px)}
   .gaz-lead p {font-size:14px;line-height:1.5;text-wrap:pretty}
-  .gaz-lead .issue-sparks {height:260px}
+  .issue-sparks[data-size="large"] {height:260px}
+}
+.gazette header select{min-width:0;max-width:100%;width:fit-content;padding:.35em .2em;font:inherit;letter-spacing:normal;background:#faf7eb;color:#8a3026;border:0;border-bottom:1px solid currentColor;cursor:pointer}
+.gazette [role=status]{color:#8a3026;text-align:center}
+@media(max-width:600px){
+  .gazette header:has(select){grid-template-columns:1fr auto 1fr}
+  .gazette header select{grid-area:2/1/3/4;justify-self:center;font-size:15px}
+  .gazette header:has(select) strong{grid-column:2}
 }

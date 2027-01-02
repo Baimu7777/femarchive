@@ -10,7 +10,7 @@ test('guide resolves only a complete issue and uses the generated public URLs',t
  t.after(()=>rmSync(root,{recursive:true,force:true}));
  for(const dir of ['content/news','content/lexicon','layouts/partials','data','static/css','static/js'])mkdirSync(join(root,dir),{recursive:true});
  const write=(name,s)=>writeFileSync(join(root,name),s);
- for(const file of ['layouts/partials/new-stories.html','layouts/partials/notification-center.html','layouts/partials/preview-text.html','static/js/new-stories.js','static/css/new-stories.css','static/js/notifications.js'])copyFileSync(file,join(root,file));
+ for(const file of ['layouts/partials/edition-grid.html','layouts/partials/new-stories.html','layouts/partials/notification-center.html','layouts/partials/preview-text.html','static/js/new-stories.js','static/css/new-stories.css','static/js/notifications.js'])copyFileSync(file,join(root,file));
  write('hugo.toml','baseURL="https://example.org/"');
  write('layouts/index.html','{{ partial "notification-center.html" . }}');
  write('layouts/partials/notice-catalog.html','{{ return (dict "version" "1") }}');
@@ -30,6 +30,9 @@ test('guide resolves only a complete issue and uses the generated public URLs',t
  assert.match(page,/最新导语/);
  assert.match(page,/data-guide-open/);
  assert.equal(page.match(/<canvas/g)?.length,1);
+ assert.match(page,/data-size="large"/);
+ issue.rows[0][0].fireworkSize='small';
+ assert.match(render(),/data-size="small"/);
  write('content/news/other.md','---\ntitle: 甲\n---\n正文');
  hidden();
  issue.rows[0][0].path='/news/999/';
@@ -39,6 +42,50 @@ test('guide resolves only a complete issue and uses the generated public URLs',t
  issue.rows[0][0].path='https://example.org/news/999/';
  hidden();
  issue.rows[0][0].path='/news/999/';
+ mkdirSync(join(root,'content/figures'));
+ rmSync(join(root,'content/news/a.md'));
+ write('content/figures/a.md','---\ntitle: 转类后\nurl: /news/999/\n---\n人物正文');
+ const moved=render();
+ assert.match(moved,/data-edition="B"/);
+ assert.match(moved,/转类后/);
+ assert.match(moved,/href="\/news\/999\/"/);
+ issue.rows[0][0].section='figures';
+ assert.match(render(),/data-guide-open/);
+ issue.rows[0][0].section='lexicon';
+ hidden();
+ issue.rows[0][0].section='news';
+ rmSync(join(root,'content/figures/a.md'));
+ hidden();
+ write('content/news/a.md','---\ntitle: 新标题\nurl: /news/999/\n---\n正文');
+ issue.history=[{...issue,id:'A',label:'上期'}];
+ const archived=render();
+ assert.match(archived,/aria-label="切换刊期"/);
+ assert.match(archived,/上期/);
+ assert.match(archived,/data-edition="B"/);
  issue.enabled=false;
  hidden();
+});
+
+test('editor snippets are separate from reader notifications and exclude drafts and non-guide pages',t=>{
+ const root=mkdtempSync(join(tmpdir(),'guide-summaries-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ for(const dir of ['content/news','content/lexicon','content/group-affairs','layouts/partials'])
+   mkdirSync(join(root,dir),{recursive:true});
+ copyFileSync('config/_default/hugo.toml',join(root,'hugo.toml'));
+ for(const name of ['index.guidesummaries.json','index.notifications.json','partials/notice-catalog.html','partials/preview-text.html'])
+   copyFileSync('layouts/'+name,join(root,'layouts',name));
+ const write=(name,s)=>writeFileSync(join(root,name),s);
+ write('layouts/index.html','<main>首页</main>');
+ write('content/news/a.md','---\ntitle: 新闻\nurl: /news/999/\ndescription: 导语\n---\n较长正文');
+ write('content/news/b.md','---\ntitle: 待发\ndraft: true\n---\n草稿');
+ write('content/lexicon/b.md','---\ntitle: 词条\nurl: /lexicon/abc/\n---\n词条内容');
+ write('content/group-affairs/c.md','---\ntitle: 组务\n---\n不参与导读');
+ execFileSync('hugo',['--source',root,'--noBuildLock'],{stdio:'pipe'});
+ const output=file=>readFileSync(join(root,'public',file),'utf8');
+ const notices=JSON.parse(output('notifications.json'));
+ assert.deepEqual(Object.keys(notices).sort(),['count','items','version']);
+ assert.equal(notices.count,2);
+ assert.doesNotMatch(output('notifications.json'),/导语|词条内容/);
+ assert.deepEqual(JSON.parse(output('guide-summaries.json')),{'/news/999/':'导语','/lexicon/abc/':'词条内容'});
+ assert.doesNotMatch(readFileSync('static/js/notifications.js','utf8'),/guide-summaries/);
 });

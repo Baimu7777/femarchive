@@ -23,7 +23,7 @@
   {{ end }}
   <main class="site-main">
     {{ if .IsPage }}
-      <div class="shell"><p class="report-selection-hint">选中页面文字，可复制或纠错。</p></div>
+      <div class="shell">{{ partial "reading-hints.html" . }}</div>
     {{ end }}
     {{ block "main" . }}{{ end }}
   </main>

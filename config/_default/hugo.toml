@@ -21,7 +21,7 @@ summaryLength = 28
   tag = "tags"
 
 [outputs]
-  home = ["HTML", "RSS", "JSON", "Notifications"]
+  home = ["HTML", "RSS", "JSON", "Notifications", "GuideSummaries"]
   page = ["HTML"]
   section = ["HTML", "RSS"]
   taxonomy = ["HTML", "RSS"]
@@ -128,6 +128,12 @@ summaryLength = 28
 [outputFormats.Notifications]
   mediaType = "application/json"
   baseName = "notifications"
+  isPlainText = true
+  notAlternative = true
+
+[outputFormats.GuideSummaries]
+  mediaType = "application/json"
+  baseName = "guide-summaries"
   isPlainText = true
   notAlternative = true
 

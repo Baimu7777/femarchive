@@ -65,7 +65,7 @@ function pickPanel({reduced = false, size = 5} = {}) {
   });
   const visibility = setupEditorPicks(panel, list);
   return {
-    controls, pending, previous, next,
+    controls, pending, previous, next, list,
     changeTab(shown) { panel.hidden = !shown; visibility(shown); },
     visible() { return list.children.flatMap((item, i) => item.hidden ? [] : [i]); },
     tick() { assert.equal(pending.size, 1); [...pending][0](); },
@@ -99,4 +99,37 @@ test('reduced motion allows manual steps without autoplay, manual navigation wra
   const single = pickPanel({size: 1});
   assert.equal(single.controls.hidden, true);
   assert.equal(single.pending.size, 0);
+});
+
+test('editor picks slide in opposite directions, cancel interrupted turns and respect reduced motion', () => {
+  function withMotion(reduced) {
+    const picks = pickPanel({reduced});
+    const motions = [];
+    for (const item of picks.list.children) {
+      item.animate = frames => {
+        const motion = {frames, cancel() { this.cancelled = true; }};
+        motions.push(motion);
+        return motion;
+      };
+    }
+    return {...picks, motions};
+  }
+  const picks = withMotion(false);
+  picks.tick();
+  assert.equal(picks.motions.length, 2);
+  assert.match(picks.motions[1].frames[0].transform, /translateX\([1-9]/);
+  assert.equal(picks.list.children[0].inert, true);
+  picks.previous.dispatchEvent(new Event('click'));
+  assert.equal(picks.motions[0].cancelled, true);
+  assert.match(picks.motions[3].frames[0].transform, /translateX\(-/);
+  picks.motions[2].onfinish();
+  assert.deepEqual(picks.visible(), [0]);
+  assert.equal(picks.list.children[0].inert, false);
+  picks.next.dispatchEvent(new Event('click'));
+  picks.changeTab(false);
+  assert.deepEqual(picks.visible(), [1]);
+  const still = withMotion(true);
+  still.next.dispatchEvent(new Event('click'));
+  assert.equal(still.motions.length, 0);
+  assert.deepEqual(still.visible(), [1]);
 });

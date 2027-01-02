@@ -1,0 +1,57 @@
+{{- $issue := .issue -}}
+{{- $rows := slice -}}
+{{- $used := slice -}}
+{{- $ready := and $issue.id $issue.rows -}}
+{{- if $ready -}}
+  {{- $manuscripts := where (where site.RegularPages "Section" "in" (slice "news" "posts" "figures")) "Draft" false -}}
+  {{- range $i, $row := $issue.rows -}}
+    {{- $items := slice -}}
+    {{- if or (not $row) (gt (len $row) 3) (and (eq $i 0) (ne (len $row) 1)) -}}
+      {{- $ready = false -}}
+    {{- end -}}
+    {{- range $item := $row -}}
+      {{- $matches := slice -}}
+      {{- if in (slice "news" "lexicon" "posts" "figures") $item.section -}}
+        {{- $group := slice -}}
+        {{- with site.GetPage "section" $item.section }}{{ $group = where .RegularPages "Draft" false }}{{ end -}}
+        {{- if $item.path -}}
+          {{- /* A reclassified story keeps its permalink and comment thread. */ -}}
+          {{- if eq $item.section "lexicon" -}}
+            {{- if findRE "^/lexicon/[a-zA-Z0-9_-]+/$" $item.path -}}
+              {{- $matches = where $group "RelPermalink" $item.path -}}
+            {{- end -}}
+          {{- else if findRE "^/(news|posts|figures)/[a-zA-Z0-9_-]+/$" $item.path -}}
+            {{- $matches = where $manuscripts "RelPermalink" $item.path -}}
+          {{- end -}}
+        {{- else if $item.title -}}
+          {{- $matches = where $group "Title" $item.title -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if ne (len $matches) 1 -}}
+        {{- if not $.archive }}{{ $ready = false }}{{ end -}}
+        {{- warnf "上新导读 %s 暂未启用：%s 匹配到 %d 项" $issue.id ($item.path | default $item.title) (len $matches) -}}
+      {{- else -}}
+        {{- $page := index $matches 0 -}}
+        {{- if in $used $page.RelPermalink }}{{ $ready = false }}{{ end -}}
+        {{- $used = $used | append $page.RelPermalink -}}
+        {{- $items = $items | append (dict "item" $item "page" $page) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $items }}{{ $rows = $rows | append (dict "items" $items) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $ready -}}
+  <div class="gaz-grid">
+  {{ range $i, $row := $rows }}
+    <div class="gaz-row gaz-count-{{ len $row.items }}{{ if eq $i 0 }} gaz-lead{{ else if eq $i 1 }} gaz-feature{{ end }}">
+    {{ range $row.items }}
+      <a href="{{ .page.RelPermalink }}"{{ if .item.corner }} class="gaz-corner"{{ end }}>
+        <small>{{ .item.label }}</small>
+        <strong>{{ if .item.fireworks }}<canvas class="issue-sparks" data-size="{{ .item.fireworkSize | default (cond (eq $i 0) "large" "small") }}" aria-hidden="true"></canvas>{{ end }}{{ .page.Title }}</strong>
+        <p>{{ partial "preview-text.html" (dict "page" .page "limit" 120) }}</p>
+      </a>
+    {{ end }}
+    </div>
+  {{ end }}
+  </div>
+{{- end -}}

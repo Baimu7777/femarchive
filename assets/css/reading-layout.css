@@ -572,6 +572,17 @@
 .reading-interior .article-content p {
   margin-block: 0 1.12em;
 }
+
+/* The list already provides a hanging indent. Rich text editors wrap
+   items in paragraphs, which must not add the article's first-line spaces. */
+.reading-interior .article-content li > p::before {
+  content: none;
+}
+.reading-interior .article-content li > p {
+  margin-block: 0 .35em;
+}
+.reading-interior .article-content li > p:last-child { margin-bottom: 0; }
+.reading-interior .article-content li .br-indent { text-indent: 0; }
 /* 首页的出版导览，索引入口通向可分页和检索的栏目页。 */
 .reading-edition .publication-home { display: grid; gap: clamp(24px, 3.6vw, 48px); }
 :is(.reading-edition, .reading-interior) .publication-home-nav {
@@ -1267,8 +1278,12 @@
 #publication-editors-list {
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
 }
-#publication-editors-list li { height: 100%; }
+#publication-editors-list li { grid-area: 1 / 1; height: 100%; }
+#publication-editors-list a:focus-visible { outline-offset: -2px; }
 #publication-editors-list li > a {
   display: flex;
   flex-direction: column;
@@ -1713,6 +1728,15 @@ mark[data-search-hit] {
   font-weight: 650;
   line-height: 1.5;
 }
+
+.reading-interior .rules-document--join .rules-content > details > summary > h2 {
+  display: inline;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.rules-document--join .rules-content > details > summary + :is(p, h3, ul, ol) { margin-top: .4em; }
 
 .rules-document--join .join-questions-copy {
   position: relative;

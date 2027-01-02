@@ -68,17 +68,49 @@ export function setupEditorPicks(panel, list) {
   }
   view.libraryBrowse?.register('pick', () => current);
 
+  let turn;
+  function finishTurn() {
+    if (!turn) return;
+    turn.exit.onfinish = null;
+    turn.enter.onfinish = null;
+    turn.exit.cancel();
+    turn.enter.cancel();
+    turn.outgoing.hidden = true;
+    turn.outgoing.inert = false;
+    turn = null;
+  }
+
   function schedule() {
     view.clearTimeout(timer);
+    if (reducedMotion.matches || panel.hidden || doc.hidden) finishTurn();
     if (reducedMotion.matches || panel.hidden || doc.hidden || !inView || list.contains(doc.activeElement)) return;
     if (hover.matches && list.matches(':hover')) return;
-    timer = view.setTimeout(() => move(1), 12000);
+    timer = view.setTimeout(() => move(1), 5000);
   }
 
   function move(step) {
-    items[current].hidden = true;
+    finishTurn();
+    const outgoing = items[current];
     current = (current + step + items.length) % items.length;
-    items[current].hidden = false;
+    const incoming = items[current];
+    incoming.hidden = false;
+    if (!reducedMotion.matches && incoming.animate) {
+      // Keep only the incoming link interactive, even during rapid reversals.
+      outgoing.inert = true;
+      const exit = outgoing.animate([
+        {opacity: 1, transform: 'translateX(0)'},
+        {opacity: 0, transform: 'translateX(' + (-step * 16) + '%)'},
+      ], {duration: 190, easing: 'ease-in', fill: 'forwards'});
+      const enter = incoming.animate([
+        {opacity: 0, transform: 'translateX(' + (step * 23) + '%)'},
+        {opacity: 1, transform: 'translateX(0)'},
+      ], {delay: 175, duration: 440, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'backwards'});
+      turn = {outgoing, exit, enter};
+      exit.onfinish = () => { outgoing.hidden = true; };
+      enter.onfinish = finishTurn;
+    } else {
+      outgoing.hidden = true;
+    }
     updatePosition();
     schedule();
   }

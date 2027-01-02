@@ -1,54 +1,25 @@
 {{- $issue := site.Data.edition_guide | default dict -}}
-{{- $rows := slice -}}
-{{- $used := slice -}}
-{{- $ready := and $issue.enabled $issue.id $issue.rows -}}
-{{- if $ready -}}
-  {{- range $i, $row := $issue.rows -}}
-    {{- $items := slice -}}
-    {{- if or (not $row) (gt (len $row) 3) (and (eq $i 0) (ne (len $row) 1)) -}}
-      {{- $ready = false -}}
-    {{- end -}}
-    {{- range $item := $row -}}
-      {{- $matches := slice -}}
-      {{- if in (slice "news" "lexicon" "posts" "figures") $item.section -}}
-        {{- $group := slice -}}
-        {{- with site.GetPage "section" $item.section }}{{ $group = where .RegularPages "Draft" false }}{{ end -}}
-        {{- if $item.path -}}
-          {{- $matches = where $group "RelPermalink" $item.path -}}
-        {{- else if $item.title -}}
-          {{- $matches = where $group "Title" $item.title -}}
-        {{- end -}}
-      {{- end -}}
-      {{- if ne (len $matches) 1 -}}
-        {{- $ready = false -}}
-        {{- warnf "上新导读 %s 暂未启用：%s 匹配到 %d 项" $issue.id ($item.path | default $item.title) (len $matches) -}}
-      {{- else -}}
-        {{- $page := index $matches 0 -}}
-        {{- if in $used $page.RelPermalink }}{{ $ready = false }}{{ end -}}
-        {{- $used = $used | append $page.RelPermalink -}}
-        {{- $items = $items | append (dict "item" $item "page" $page) -}}
-      {{- end -}}
-    {{- end -}}
-    {{- $rows = $rows | append (dict "items" $items) -}}
+{{- if $issue.enabled -}}
+{{- $latest := partial "edition-grid.html" (dict "issue" $issue "archive" false) -}}
+{{- if strings.TrimSpace (string $latest) -}}
+{{- $past := slice -}}
+{{- range $idx, $old := $issue.history -}}
+  {{- if and (ne $old.id $issue.id) (findRE "^[a-zA-Z0-9_-]{1,64}$" $old.id) -}}
+    {{- $grid := partial "edition-grid.html" (dict "issue" $old "archive" true) -}}
+    {{- $resource := resources.FromString (printf "guides/%s-%s.html" $old.id (md5 $grid)) (string $grid) -}}
+    {{- $past = $past | append (dict "label" (printf "%s · 第%d期" $old.label (sub (len $issue.history) $idx)) "url" $resource.RelPermalink) -}}
   {{- end -}}
 {{- end -}}
-{{- if $ready -}}
 <link rel="stylesheet" href="/css/new-stories.css?v={{ readFile "static/css/new-stories.css" | md5 }}">
 <dialog id="edition-paper" class="gazette" data-new-stories data-edition="{{ $issue.id }}" aria-labelledby="paper-name">
-  <header><span>{{ $issue.label }}</span><strong id="paper-name">上新导读</strong><button aria-label="关闭上新导读" type="button">×</button></header>
-  <div class="gaz-grid">
-  {{ range $i, $row := $rows }}
-    <div class="gaz-row gaz-count-{{ len $row.items }}{{ if eq $i 0 }} gaz-lead{{ else if eq $i 1 }} gaz-feature{{ end }}">
-    {{ range $row.items }}
-      <a href="{{ .page.RelPermalink }}"{{ if .item.corner }} class="gaz-corner"{{ end }}>
-        <small>{{ .item.label }}</small>
-        <strong>{{ if .item.fireworks }}<canvas class="issue-sparks" aria-hidden="true"></canvas>{{ end }}{{ .item.headline | default .page.Title }}</strong>
-        <p>{{ partial "preview-text.html" (dict "page" .page "limit" 120) }}</p>
-      </a>
-    {{ end }}
-    </div>
-  {{ end }}
-  </div>
+  <header>{{ if $past }}<select aria-label="切换刊期">
+    <option value="">{{ $issue.label }} · 最新</option>
+    {{ range $past }}<option value="{{ .url }}">{{ .label }}</option>{{ end }}
+  </select>{{ else }}<span>{{ $issue.label }}</span>{{ end }}<strong id="paper-name">上新导读</strong><button aria-label="关闭上新导读" type="button">×</button></header>
+  <p role="status" hidden></p>
+  {{ $latest }}
 </dialog>
 <script type="module" src="/js/new-stories.js?v={{ readFile "static/js/new-stories.js" | md5 }}"></script>
+{{- end -}}
+
 {{- end -}}
